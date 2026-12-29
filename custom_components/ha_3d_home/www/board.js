@@ -363,4 +363,4 @@ class Xiaoboard extends HTMLElement {
   }
 }
 
-customElements.define('xiaoboard', Xiaoboard);
+customElements.define('xiaoboard-card', Xiaoboard);
