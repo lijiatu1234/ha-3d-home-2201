@@ -266,14 +266,17 @@ const CSS = `
 .rg .rgt b{color:#8fb6ea;font-weight:600;}
 .cnt{flex:0 0 auto;font-size:9.5px;padding:1px 5px;border-radius:5px;color:#8fb6ea;background:rgba(120,170,255,.12);}
 /* 磁贴二级面板：先选房间再动作，避免点一下就全屋动作 */
-.sheet{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;padding:16px;
-  background:rgba(7,11,18,.92);backdrop-filter:blur(10px);border-radius:20px;}
+.sheet{position:fixed;inset:0;z-index:999;display:none;align-items:center;justify-content:center;padding:24px;
+  background:rgba(5,8,13,.74);backdrop-filter:blur(6px);}
 .sheet.open{display:flex;}
-.sheet .sh{display:flex;align-items:center;gap:8px;}
-.sheet .sh h4{margin:0;font-size:15px;color:#eef5ff;font-weight:650;}
-.sheet .sh .sx{margin-left:auto;width:26px;height:26px;line-height:25px;text-align:center;border-radius:8px;
+.spanel{width:100%;max-width:520px;max-height:76vh;display:flex;flex-direction:column;padding:15px;
+  border-radius:16px;background:linear-gradient(160deg,#0e1622,#0a101a);
+  border:1px solid rgba(120,170,255,.2);box-shadow:0 26px 60px rgba(0,0,0,.55);}
+.spanel .sh{display:flex;align-items:center;gap:8px;}
+.spanel .sh h4{margin:0;font-size:15px;color:#eef5ff;font-weight:650;}
+.spanel .sh .sx{margin-left:auto;width:26px;height:26px;line-height:25px;text-align:center;border-radius:8px;
   cursor:pointer;color:#93a8c1;background:rgba(255,255,255,.06);font-size:13px;}
-.sheet .sb{flex:1;overflow:auto;margin-top:12px;display:flex;flex-direction:column;gap:6px;}
+.spanel .sb{flex:1;overflow:auto;margin-top:12px;display:flex;flex-direction:column;gap:6px;}
 .srow{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:11px;
   background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);}
 .srow .rn{flex:1;min-width:0;font-size:12.5px;color:#d7e5f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -281,11 +284,11 @@ const CSS = `
 .srow .go{flex:0 0 auto;font-size:11.5px;padding:5px 12px;border-radius:8px;cursor:pointer;
   border:1px solid rgba(120,170,255,.28);background:rgba(76,141,255,.12);color:#cfe4ff;}
 .srow .go.off{background:rgba(255,175,80,.16);border-color:rgba(255,175,80,.3);color:#ffd9a6;}
-.sheet .sfoot{display:flex;gap:8px;margin-top:12px;}
-.sheet .sfoot .b{flex:1;text-align:center;padding:10px;border-radius:10px;font-size:12px;cursor:pointer;
+.spanel .sfoot{display:flex;gap:8px;margin-top:12px;}
+.spanel .sfoot .b{flex:1;text-align:center;padding:10px;border-radius:10px;font-size:12px;cursor:pointer;
   border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.1);color:#cfe4ff;}
-.sheet .sfoot .b.armed{background:rgba(255,90,90,.28);border-color:rgba(255,90,90,.4);color:#ffe0e0;}
-.sheet .sn{font-size:11px;color:#6f829c;margin-top:9px;text-align:center;}
+.spanel .sfoot .b.armed{background:rgba(255,90,90,.28);border-color:rgba(255,90,90,.4);color:#ffe0e0;}
+.spanel .sn{font-size:11px;color:#6f829c;margin-top:9px;text-align:center;}
 .foot{display:flex;gap:8px;}
 .btn{flex:1;padding:9px;border-radius:10px;font-size:12px;cursor:pointer;text-align:center;
   border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.10);color:#cfe4ff;transition:.18s;}
@@ -375,7 +378,7 @@ class Xiaoboard extends HTMLElement {
     return (st && st.attributes && st.attributes.friendly_name) || id;
   }
 
-  /* 组名：多盏取公共前缀，取不到就用「首个名 等 N 盏」 */
+  /* 组名：多盏取公共前缀；取不到就取公共后缀（如「筒灯」）；再取不到才用首个名 */
   _grpLabel(ids) {
     if (ids.length === 1) return this._nmOf(ids[0]);
     const names = ids.map((i) => this._nmOf(i));
@@ -387,6 +390,15 @@ class Xiaoboard extends HTMLElement {
     }
     p = p.replace(/[\s0-9]+$/g, '');
     if (p.length >= 2) return p;
+    const rev = names.map((n) => n.replace(/[\s0-9]+/g, '').split('').reverse());
+    let s = rev[0];
+    for (const r of rev) {
+      let k = 0;
+      while (k < s.length && k < r.length && s[k] === r[k]) k++;
+      s = s.slice(0, k);
+    }
+    s = s.reverse().join('').replace(/^灯$/, '').replace(/[\s0-9]+$/g, '').replace(/灯灯$/, '灯');
+    if (s.length >= 2) return s;
     return names[0] + ' 等 ' + names.length + ' 盏';
   }
 
@@ -620,10 +632,10 @@ class Xiaoboard extends HTMLElement {
             </div>
           </div>
         </div>
-        <div class="sheet"><div class="sh"><h4 class="sht"></h4><span class="sx">✕</span></div>
+        <div class="sheet"><div class="spanel"><div class="sh"><h4 class="sht"></h4><span class="sx">✕</span></div>
           <div class="sb"></div>
           <div class="sfoot"></div>
-          <div class="sn">面板里按房间操作，底部按钮需要点两次才生效</div></div>
+          <div class="sn">按房间操作即可；底部「全部」按钮需要点两次才生效</div></div></div>
       </div>`;
     this._built = true;
 
