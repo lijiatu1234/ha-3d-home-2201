@@ -311,7 +311,7 @@ const CSS = `
 .dev{padding:7px 6px !important;border-radius:10px !important;gap:2px !important;min-height:auto !important;}
 .dev ha-icon{--mdc-icon-size:16px !important;}
 .dev .dn{font-size:10.5px !important;}
-.dev .ds{font-size:8.5px !important;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dev .ds{font-size:8.5px !important;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;}
 /* 天气紧凑 */
 .card.wx{padding:0 !important;}
 .wx{gap:7px !important;}
@@ -1273,11 +1273,13 @@ class Xiaoboard extends HTMLElement {
     const AREA_SENSOR = {
       '客厅': { t: 'sensor.ke_ting_ke_ting_kong_diao_dang_qian_wen_du', h: 'sensor.ke_ting_ke_ting_kong_diao_shi_nei_shi_du' },
       '餐厅': { t: 'sensor.miaomiaoce_t9_512d_temperature', h: 'sensor.miaomiaoce_t9_512d_relative_humidity' },
+      '厨房': { t: null, h: null },
     };
     const senOf = (a) => {
       const m = AREA_SENSOR[a.name];
       if (m) {
         const g = (id) => {
+          if (!id) return null;
           const s = this._hass.states[id];
           return s && s.state !== 'unavailable' && s.state !== 'unknown' && !isNaN(parseFloat(s.state)) ? s : null;
         };
