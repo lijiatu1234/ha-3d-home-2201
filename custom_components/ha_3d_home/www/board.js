@@ -257,6 +257,13 @@ const CSS = `
 .slide input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;
   background:#ffc06a;box-shadow:0 0 8px rgba(255,192,106,.6);cursor:pointer;}
 .tag{flex:0 0 auto;font-size:9.5px;padding:1px 5px;border-radius:5px;color:#9dc0ee;background:rgba(120,170,255,.14);}
+.rg{display:flex;align-items:center;gap:7px;margin:9px 0 1px;padding:0 2px;}
+.rg:first-child{margin-top:0;}
+.rg .rgn{font-size:11.5px;font-weight:600;color:#dbe9fb;letter-spacing:.4px;}
+.rg .rgl{flex:1;height:1px;background:linear-gradient(90deg,rgba(120,170,255,.22),rgba(120,170,255,0));}
+.rg .rgt{font-size:10px;color:#7b93b3;}
+.rg .rgt b{color:#8fb6ea;font-weight:600;}
+.cnt{flex:0 0 auto;font-size:9.5px;padding:1px 5px;border-radius:5px;color:#8fb6ea;background:rgba(120,170,255,.12);}
 .foot{display:flex;gap:8px;}
 .btn{flex:1;padding:9px;border-radius:10px;font-size:12px;cursor:pointer;text-align:center;
   border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.10);color:#cfe4ff;transition:.18s;}
@@ -320,6 +327,44 @@ class Xiaoboard extends HTMLElement {
       (out[area] = out[area] || []).push(ent.entity_id);
     }
     return out;
+  }
+
+  /* 同一房间内共用同一继电器回路的灯合并成一组（物理上一个键控多盏） */
+  _lightGroups() {
+    const lights = this._areaLights();
+    const out = {};
+    for (const areaId of Object.keys(lights)) {
+      const buckets = [];
+      const idx = {};
+      for (const id of lights[areaId]) {
+        const ch = this._chanFor(id);
+        const key = ch || ('#' + id);
+        if (idx[key] == null) { idx[key] = buckets.length; buckets.push({ key, chan: ch, ids: [] }); }
+        buckets[idx[key]].ids.push(id);
+      }
+      out[areaId] = buckets;
+    }
+    return out;
+  }
+
+  _nmOf(id) {
+    const st = this._hass.states[id];
+    return (st && st.attributes && st.attributes.friendly_name) || id;
+  }
+
+  /* 组名：多盏取公共前缀，取不到就用「首个名 等 N 盏」 */
+  _grpLabel(ids) {
+    if (ids.length === 1) return this._nmOf(ids[0]);
+    const names = ids.map((i) => this._nmOf(i));
+    let p = names[0];
+    for (const n of names) {
+      let k = 0;
+      while (k < p.length && k < n.length && p[k] === n[k]) k++;
+      p = p.slice(0, k);
+    }
+    p = p.replace(/[\s0-9]+$/g, '');
+    if (p.length >= 2) return p;
+    return names[0] + ' 等 ' + names.length + ' 盏';
   }
 
   _areaList() {
@@ -585,11 +630,11 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.list').addEventListener('click', (e) => {
       const sw = e.target.closest('.sw');
       if (!sw) return;
-      const id = sw.dataset.id;
-      const on = this._effOn(id);
-      const ch = this._chanFor(id);
+      const ids = (sw.dataset.ids || sw.dataset.id).split(',').filter(Boolean);
+      const on = this._effOn(ids[0]);
+      const ch = this._chanFor(ids[0]);
       if (ch) this._hass.callService('switch', on ? 'turn_off' : 'turn_on', { entity_id: ch });
-      this._hass.callService('light', on ? 'turn_off' : 'turn_on', { entity_id: id });
+      this._hass.callService('light', on ? 'turn_off' : 'turn_on', { entity_id: ids });
       setTimeout(() => { this._sig = ''; this._paint(); }, 700);
     });
     root.querySelector('.list').addEventListener('input', (e) => {
@@ -968,27 +1013,33 @@ class Xiaoboard extends HTMLElement {
 
     const list = root.querySelector('.list');
     if (this._tab === 'light') {
-      const areaOf = {};
-      areas.forEach((a) => a.lights.forEach((id) => { areaOf[id] = a.name; }));
-      const rows = scope.slice();
-      if (!sel) {
-        const ord = {}, aidOf = {};
-        areas.forEach((a, i) => { ord[a.id] = i; });
-        Object.keys(lights).forEach((k) => lights[k].forEach((id) => { aidOf[id] = k; }));
-        rows.sort((x, y) => (ord[aidOf[x]] ?? 99) - (ord[aidOf[y]] ?? 99));
-      }
-      list.innerHTML = rows.map((id) => {
-        const st = this._hass.states[id] || { attributes: {} };
-        const on = this._effOn(id);
-        const nm = (st.attributes && st.attributes.friendly_name) || id;
-        const pct = st.attributes && st.attributes.brightness ? Math.round((st.attributes.brightness / 255) * 100) : 0;
-        const rn = areaOf[id] || '';
-        const tag = (!sel && rn && !nm.startsWith(rn)) ? `<span class="tag">${rn}</span>` : '';
-        return `<div class="lrow${on ? ' on' : ''}">${tag}
-          <div class="nm" title="${nm}">${nm}</div>
-          ${on ? `<div class="slide"><input type="range" min="1" max="100" value="${pct}" data-id="${id}"><em>${pct}%</em></div>` : ''}
-          <div class="sw${on ? ' on' : ''}" data-id="${id}"></div></div>`;
-      }).join('') || '<div class="empty">这个空间没有灯</div>';
+      const groups = this._lightGroups();
+      /* 全屋：按房间分组 + 组内按回路合并；单房间：只合并，不再重复房间标题 */
+      const blocks = sel
+        ? [{ name: '', ids: scope, buckets: groups[sel.id] || [], single: true }]
+        : areas
+          .filter((a) => (groups[a.id] || []).length)
+          .map((a) => ({ name: a.name, ids: a.lights, buckets: groups[a.id] || [], single: false }));
+      const html = blocks.map((b) => {
+        const head = b.single ? '' : `<div class="rg"><span class="rgn">${b.name}</span><span class="rgl"></span>
+          <span class="rgt">亮 <b>${this._on(b.ids).length}</b>/${b.ids.length}</span></div>`;
+        const rows = b.buckets.map((k) => {
+          const on = this._effOn(k.ids[0]);
+          const n = k.ids.length;
+          const nm = n > 1 ? this._grpLabel(k.ids) : this._nmOf(k.ids[0]);
+          const all = k.ids.join(',');
+          const pct = n === 1 && this._hass.states[k.ids[0]].attributes.brightness
+            ? Math.round((this._hass.states[k.ids[0]].attributes.brightness / 255) * 100) : 0;
+          const tip = n > 1 ? k.ids.map((i) => this._nmOf(i)).join(' / ') : nm;
+          const cnt = n > 1 ? `<span class="cnt">×${n}</span>` : '';
+          const slider = (n === 1 && on) ? `<div class="slide"><input type="range" min="1" max="100" value="${pct}" data-id="${k.ids[0]}"><em>${pct}%</em></div>` : '';
+          return `<div class="lrow${on ? ' on' : ''}">
+            <div class="nm" title="${tip}">${nm}</div>${cnt}${slider}
+            <div class="sw${on ? ' on' : ''}" data-id="${k.ids[0]}" data-ids="${all}"></div></div>`;
+        }).join('');
+        return head + rows;
+      }).join('');
+      list.innerHTML = html || '<div class="empty">这个空间没有灯</div>';
     } else if (this._tab === 'climate') {
       list.innerHTML = clim.map((id) => {
         const st = this._hass.states[id];
