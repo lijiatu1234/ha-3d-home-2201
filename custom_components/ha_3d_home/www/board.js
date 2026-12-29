@@ -22,8 +22,13 @@ const DEVICE_SLOTS = [
   { key: 'purifier', name: '空气净化器', icon: 'mdi:air-purifier', ent: 'fan.xiaomi_mp5_be04_air_purifier' },
   { key: 'hood', name: '油烟机', icon: 'mdi:range-hood', ent: 'fan.xiaomi_jws3p_0e59_hood' },
   { key: 'water', name: '净水器', icon: 'mdi:water-percent', match: /净水/ },
-  { key: 'tesla', name: '特斯拉', icon: 'mdi:car-electric', match: /特斯拉|tesla/i },
+  { key: 'fridge', name: '冰箱', icon: 'mdi:fridge-outline',
+    ent: 'sensor.haier_04c9dea550b2_refrigeratortemperaturec',
+    extra: 'sensor.haier_04c9dea550b2_freezertemperaturec' },
 ];
+
+/* 油烟机自带照明不算「灯」，不参与灯光统计与灯具列表 */
+const NOT_A_LIGHT = /油烟机|抽油烟|range ?hood|hood/i;
 
 const CSS = `
 :host{display:block;height:100%;}
@@ -123,6 +128,17 @@ const CSS = `
   background:radial-gradient(circle,rgba(255,196,120,.55),transparent 70%);opacity:0;transition:.25s;}
 .room.lit .glow{opacity:1;}
 
+/* 监控 */
+.cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.cam{position:relative;overflow:hidden;cursor:pointer;padding:0;background:#05080d;min-height:86px;}
+.cam img{width:100%;height:94px;object-fit:cover;display:block;opacity:.94;}
+.cam span{position:absolute;left:8px;bottom:6px;right:8px;font-size:10.5px;color:#e6eefb;
+  text-shadow:0 1px 5px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cam::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,0) 42%,rgba(0,0,0,.68));}
+.cam i{position:absolute;top:7px;left:8px;width:6px;height:6px;border-radius:50%;background:#ff5f5f;
+  box-shadow:0 0 7px #ff5f5f;z-index:2;}
+
 /* ---------- 右侧当前空间 ---------- */
 .right{width:360px;flex:0 0 360px;display:flex;flex-direction:column;gap:10px;padding:13px;overflow:hidden;}
 .rhead{display:flex;align-items:baseline;justify-content:space-between;}
@@ -212,6 +228,9 @@ class Xiaoboard extends HTMLElement {
       const nm0 = (st.attributes && st.attributes.friendly_name) || '';
       if (!/[\u4e00-\u9fa5]/.test(nm0)) continue;
       if (/指示灯|indicator|_/.test(nm0)) continue;
+      if (NOT_A_LIGHT.test(nm0)) continue;
+      const dev = devs[ent.device_id] || {};
+      if (NOT_A_LIGHT.test(dev.name || '') || NOT_A_LIGHT.test(dev.name_by_user || '')) continue;
       const area = ent.area_id || (devs[ent.device_id] && devs[ent.device_id].area_id) || '_none';
       (out[area] = out[area] || []).push(ent.entity_id);
     }
@@ -297,6 +316,7 @@ class Xiaoboard extends HTMLElement {
       const st = this._hass.states[id];
       s += id + st.state + ((st.attributes && st.attributes.temperature) || '') + ((st.attributes && st.attributes.current_temperature) || '');
     }
+    s += 'cam' + Math.floor(Date.now() / 15000);
     return s;
   }
 
@@ -323,6 +343,8 @@ class Xiaoboard extends HTMLElement {
             <div class="devs"></div>
             <div class="rtitle"><s></s>空间</div>
             <div class="rooms"></div>
+            <div class="rtitle"><s></s>监控</div>
+            <div class="cams"></div>
           </div>
           <div class="right card">
             <div class="rhead"><h3 class="r-name">全屋</h3><span class="r-sub">灯光总览</span></div>
@@ -386,6 +408,7 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.devs').addEventListener('click', (e) => {
       const d = e.target.closest('.dev');
       if (!d || d.classList.contains('empty')) return;
+      if (d.dataset.k === 'fridge') { this._moreInfo(d.dataset.id); return; }
       this._toggleDevice(d.dataset.id);
     });
     root.querySelector('.acs').addEventListener('click', (e) => {
@@ -397,6 +420,11 @@ class Xiaoboard extends HTMLElement {
       const t = e.target.closest('.tile');
       if (!t) return;
       this._runTile(t.dataset.key);
+    });
+    root.querySelector('.cams').addEventListener('click', (e) => {
+      const c = e.target.closest('.cam');
+      if (!c) return;
+      this._moreInfo(c.dataset.id);
     });
 
     if (!this._tick) {
@@ -417,6 +445,13 @@ class Xiaoboard extends HTMLElement {
     } else if (dom === 'fan' || dom === 'switch' || dom === 'light') {
       this._hass.callService(dom, st.state === 'on' ? 'turn_off' : 'turn_on', { entity_id: id });
     }
+  }
+
+  _moreInfo(id) {
+    if (!id) return;
+    this.dispatchEvent(new CustomEvent('hass-more-info', {
+      detail: { entityId: id }, bubbles: true, composed: true,
+    }));
   }
 
   _runTile(key) {
@@ -535,10 +570,14 @@ class Xiaoboard extends HTMLElement {
       const on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
       let txt = st.state;
       if (slot.key === 'vacuum') txt = vacTxt;
+      else if (slot.key === 'fridge') {
+        const fr = this._hass.states[slot.extra];
+        txt = '冷藏 ' + (st.state || '--') + '°C · 冷冻 ' + (fr ? fr.state : '--') + '°C';
+      }
       else if (id.startsWith('climate')) txt = st.state === 'off' ? '关闭' : (st.attributes.temperature ? st.attributes.temperature + '°C · ' + st.state : st.state);
       else if (st.attributes && st.attributes.percentage != null) txt = st.attributes.percentage + '%';
       const nmAttrs = st.attributes || {};
-      return `<div class="dev card${on ? ' on' : ''}" data-id="${id}">
+      return `<div class="dev card${on ? ' on' : ''}" data-id="${id}" data-k="${slot.key}">
         <ha-icon icon="${slot.icon}"></ha-icon>
         <div class="dn" title="${nmAttrs.friendly_name || slot.name}">${slot.name}</div>
         <div class="ds">${txt}</div></div>`;
@@ -566,6 +605,23 @@ class Xiaoboard extends HTMLElement {
         <div class="bar"><i style="width:${a.lights.length ? (on / a.lights.length) * 100 : 0};${on ? '' : 'background:#3a465c'}"></i></div>
       </div>`;
     })).join('');
+
+    /* 监控（camera 快照，点击放大） */
+    const cams = Object.keys(this._hass.states)
+      .filter((id) => id.startsWith('camera.'))
+      .filter((id) => {
+        const at = (this._hass.states[id] || {}).attributes || {};
+        return !!at.entity_picture;
+      });
+    const bucket = Math.floor(Date.now() / 15000);
+    root.querySelector('.cams').innerHTML = cams.map((id) => {
+      const st = this._hass.states[id] || { attributes: {} };
+      const at = st.attributes || {};
+      const nm = (at.friendly_name || id).replace(/\s*(摄像机控制|camera control)/i, '');
+      const src = at.entity_picture + (at.entity_picture.includes('?') ? '&' : '?') + '_=' + bucket;
+      return `<div class="cam card" data-id="${id}" title="${nm}">
+        <i></i><img src="${src}" alt="${nm}"><span>${nm}</span></div>`;
+    }).join('') || '<div class="empty">未接入摄像头</div>';
 
     /* 右栏 */
     const sel = this._room === '__all__' ? null : areas.find((a) => a.id === this._room);
