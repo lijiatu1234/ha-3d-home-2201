@@ -102,6 +102,7 @@ const CSS = `
 .head{display:flex;align-items:center;gap:16px;z-index:1;flex-wrap:wrap;}
 .greet{min-width:0;}
 .greet .g1{font-size:17px;font-weight:650;color:#eef4ff;letter-spacing:.4px;}
+.greet .hn{font-size:11px;letter-spacing:2px;color:#7fa8e0;margin-bottom:4px;font-weight:600;}
 .greet .g2{font-size:11.5px;color:#7286a2;margin-top:3px;}
 .clock{margin-left:auto;display:flex;align-items:baseline;gap:2px;}
 .clock b{font-size:36px;font-weight:700;letter-spacing:2px;color:#f2f7ff;font-variant-numeric:tabular-nums;
@@ -264,6 +265,27 @@ const CSS = `
 .rg .rgt{font-size:10px;color:#7b93b3;}
 .rg .rgt b{color:#8fb6ea;font-weight:600;}
 .cnt{flex:0 0 auto;font-size:9.5px;padding:1px 5px;border-radius:5px;color:#8fb6ea;background:rgba(120,170,255,.12);}
+/* 磁贴二级面板：先选房间再动作，避免点一下就全屋动作 */
+.sheet{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;padding:16px;
+  background:rgba(7,11,18,.92);backdrop-filter:blur(10px);border-radius:20px;}
+.sheet.open{display:flex;}
+.sheet .sh{display:flex;align-items:center;gap:8px;}
+.sheet .sh h4{margin:0;font-size:15px;color:#eef5ff;font-weight:650;}
+.sheet .sh .sx{margin-left:auto;width:26px;height:26px;line-height:25px;text-align:center;border-radius:8px;
+  cursor:pointer;color:#93a8c1;background:rgba(255,255,255,.06);font-size:13px;}
+.sheet .sb{flex:1;overflow:auto;margin-top:12px;display:flex;flex-direction:column;gap:6px;}
+.srow{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:11px;
+  background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);}
+.srow .rn{flex:1;min-width:0;font-size:12.5px;color:#d7e5f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.srow .rv{font-size:11px;color:#8ba1bf;}
+.srow .go{flex:0 0 auto;font-size:11.5px;padding:5px 12px;border-radius:8px;cursor:pointer;
+  border:1px solid rgba(120,170,255,.28);background:rgba(76,141,255,.12);color:#cfe4ff;}
+.srow .go.off{background:rgba(255,175,80,.16);border-color:rgba(255,175,80,.3);color:#ffd9a6;}
+.sheet .sfoot{display:flex;gap:8px;margin-top:12px;}
+.sheet .sfoot .b{flex:1;text-align:center;padding:10px;border-radius:10px;font-size:12px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.1);color:#cfe4ff;}
+.sheet .sfoot .b.armed{background:rgba(255,90,90,.28);border-color:rgba(255,90,90,.4);color:#ffe0e0;}
+.sheet .sn{font-size:11px;color:#6f829c;margin-top:9px;text-align:center;}
 .foot{display:flex;gap:8px;}
 .btn{flex:1;padding:9px;border-radius:10px;font-size:12px;cursor:pointer;text-align:center;
   border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.10);color:#cfe4ff;transition:.18s;}
@@ -286,6 +308,7 @@ class Xiaoboard extends HTMLElement {
     this.attachShadow({ mode: 'open' });
     this._room = '__all__';
     this._tab = 'light';
+    this._sheet = null;
     this._sig = '';
     this._built = false;
     this._tick = null;
@@ -560,7 +583,7 @@ class Xiaoboard extends HTMLElement {
     root.innerHTML = `<style>${CSS}</style>
       <div class="board">
         <div class="head">
-          <div class="greet"><div class="g1"></div><div class="g2"></div></div>
+          <div class="greet"><div class="hn">潘潘和俊儿的家</div><div class="g1"></div><div class="g2"></div></div>
           <div class="clock"><b>--:--</b><i>:--</i></div>
           <div class="hstats">
             <div class="hstat"><em>灯光</em><b class="s-lights">-</b></div>
@@ -597,6 +620,10 @@ class Xiaoboard extends HTMLElement {
             </div>
           </div>
         </div>
+        <div class="sheet"><div class="sh"><h4 class="sht"></h4><span class="sx">✕</span></div>
+          <div class="sb"></div>
+          <div class="sfoot"></div>
+          <div class="sn">面板里按房间操作，底部按钮需要点两次才生效</div></div>
       </div>`;
     this._built = true;
 
@@ -663,13 +690,147 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.tiles').addEventListener('click', (e) => {
       const t = e.target.closest('.tile');
       if (!t) return;
-      this._runTile(t.dataset.key);
+      /* 只展开二级面板，不直接执行；动作在面板里按房间点 */
+      this._sheet = this._sheet === t.dataset.key ? null : t.dataset.key;
+      this._paintSheet();
+    });
+    const sheetEl = root.querySelector('.sheet');
+    sheetEl.addEventListener('click', (e) => {
+      if (e.target.closest('.sx') || e.target === sheetEl) {
+        this._sheet = null;
+        this._paintSheet();
+        return;
+      }
+      const g = e.target.closest('.go');
+      if (g) { this._sheetAct(g.dataset.k, g.dataset.id); return; }
+      const b = e.target.closest('.sfoot .b');
+      if (b) this._sheetAll(b.dataset.act, b);
     });
 
     if (!this._tick) {
       this._tick = setInterval(() => this._paintClock(), 1000);
       this._paintClock();
     }
+  }
+
+  /* ---------------- 磁贴二级面板（先选房间，避免误触全屋） ---------------- */
+  _sheetTitle() {
+    const m = { lights: '全屋灯光 · 按房间', ac: '全屋温控 · 按房间', covers: '全屋窗帘 · 按房间', vacuum: '扫地机器人' };
+    return m[this._sheet] || '';
+  }
+
+  _sheetRows() {
+    const rows = [];
+    const areas = this._areaList();
+    if (this._sheet === 'lights') {
+      const lights = this._areaLights();
+      for (const a of areas) {
+        const ids = lights[a.id] || [];
+        if (!ids.length) continue;
+        const on = this._on(ids).length;
+        rows.push({ k: 'light', id: a.id, room: a.name, txt: '亮 ' + on + ' / ' + ids.length, allOn: ids.length > 0 && on >= ids.length });
+      }
+    } else if (this._sheet === 'ac' || this._sheet === 'covers' || this._sheet === 'vacuum') {
+      const ents = this._hass.entities || {}, devs = this._hass.devices || {};
+      const dom = this._sheet === 'ac' ? 'climate.' : 'cover.';
+      for (const a of areas) {
+        if (this._sheet === 'vacuum') break;
+        for (const id of Object.keys(this._hass.states)) {
+          if (!id.startsWith(dom)) continue;
+          const ent = ents[id] || {}, dev = devs[ent.device_id] || {};
+          const aid = ent.area_id || dev.area_id || '';
+          if (aid !== a.id) continue;
+          const st = this._hass.states[id];
+          const t = st.attributes || {};
+          if (dom === 'climate.') {
+            const on = st.state !== 'off';
+            const txt = on
+              ? (t.temperature ? t.temperature + '°C' : '开启') + (t.current_temperature ? ' · 室温 ' + t.current_temperature + '°' : '')
+              : '已关闭';
+            rows.push({ k: 'climate', id, room: a.name, txt, allOn: on });
+          } else {
+            const open = st.state === 'open';
+            const txt = open ? '已打开' + (t.current_position != null ? ' ' + t.current_position + '%' : '') : '已关闭';
+            rows.push({ k: 'cover', id, room: a.name, txt, allOn: open });
+          }
+        }
+      }
+      if (this._sheet === 'vacuum') {
+        const id = 'vacuum.roborock_ca86_2mv3_robot_cleaner';
+        const st = this._hass.states[id];
+        if (st) {
+          const txt = ({ docked: '在充电', charging: '充电中', cleaning: '清扫中', returning: '回充中', idle: '待机', paused: '暂停' }[st.state] || st.state);
+          rows.push({ k: 'vac', id, room: '扫地机器人', txt, allOn: st.state === 'cleaning' });
+        }
+      }
+    }
+    return rows;
+  }
+
+  _paintSheet() {
+    const root = this.shadowRoot;
+    const sh = root.querySelector('.sheet');
+    if (!sh) return;
+    if (!this._sheet) { sh.classList.remove('open'); return; }
+    sh.classList.add('open');
+    sh.querySelector('.sht').textContent = this._sheetTitle();
+    const rows = this._sheetRows();
+    sh.querySelector('.sb').innerHTML = rows.map((r) => `<div class="srow">
+      <span class="rn">${r.room}</span><span class="rv">${r.txt}</span>
+      <span class="go${r.allOn ? ' off' : ''}" data-k="${r.k}" data-id="${r.id}">${r.allOn ? '关闭' : '打开'}</span></div>`).join('')
+      || '<div class="empty">没有可操作的设备</div>';
+    const acts = this._sheet === 'vacuum' ? null : [{ a: 'on', l: '全部打开' }, { a: 'off', l: '全部关闭' }];
+    sh.querySelector('.sfoot').innerHTML = acts
+      ? acts.map((x) => `<div class="b" data-act="${x.a}" data-lbl="${x.l}" data-armed="0">${x.l}</div>`).join('')
+      : '';
+    sh.querySelector('.sn').style.display = acts ? '' : 'none';
+  }
+
+  _sheetAct(k, id) {
+    const h = this._hass;
+    if (k === 'light') {
+      const ids = this._areaLights()[id] || [];
+      if (!ids.length) return;
+      this._switchLight(ids, !(this._on(ids).length >= ids.length));
+    } else if (k === 'climate') {
+      const st = h.states[id];
+      if (st) h.callService('climate', st.state === 'off' ? 'turn_on' : 'turn_off', { entity_id: id });
+    } else if (k === 'cover') {
+      const st = h.states[id];
+      if (st) h.callService('cover', st.state === 'open' ? 'close_cover' : 'open_cover', { entity_id: id });
+    } else if (k === 'vac') {
+      const st = h.states[id];
+      if (st) h.callService('vacuum', st.state === 'cleaning' ? 'return_to_base' : 'start', { entity_id: id });
+    }
+    setTimeout(() => { this._sig = ''; this._paint(); }, 800);
+  }
+
+  _sheetAll(act, el) {
+    if (el.dataset.armed !== '1') {
+      el.dataset.armed = '1';
+      el.classList.add('armed');
+      el.textContent = '再点一次 · ' + el.dataset.lbl;
+      clearTimeout(this._armT);
+      this._armT = setTimeout(() => {
+        el.dataset.armed = '0';
+        el.classList.remove('armed');
+        el.textContent = el.dataset.lbl;
+      }, 4000);
+      return;
+    }
+    clearTimeout(this._armT);
+    el.dataset.armed = '0';
+    el.classList.remove('armed');
+    el.textContent = el.dataset.lbl;
+    const key = this._sheet;
+    this._sheet = null;
+    const on = act === 'on';
+    const h = this._hass;
+    if (key === 'lights') this._switchLight(Object.values(this._areaLights()).flat(), on);
+    else if (key === 'ac') for (const id of Object.keys(h.states).filter((i) => i.startsWith('climate.'))) h.callService('climate', on ? 'turn_on' : 'turn_off', { entity_id: id });
+    else if (key === 'covers') for (const id of Object.keys(h.states).filter((i) => i.startsWith('cover.'))) h.callService('cover', on ? 'open_cover' : 'close_cover', { entity_id: id });
+    this._paintSheet();
+    setTimeout(() => { this._sig = ''; this._paint(); }, 900);
   }
 
   _toggleDevice(id) {
@@ -1059,6 +1220,8 @@ class Xiaoboard extends HTMLElement {
           <div class="nm" style="flex:0 0 52px;text-align:right;color:#9fc2ee">${st.state}</div></div>`;
       }).join('') || '<div class="empty">未接入家电</div>';
     }
+
+    this._paintSheet();
   }
 }
 
