@@ -21,8 +21,8 @@ const DEVICE_SLOTS = [
   { key: 'dryer', name: '烘干机', icon: 'mdi:tumble-dryer', match: /烘干/ },
   { key: 'purifier', name: '空气净化器', icon: 'mdi:air-purifier', ent: 'fan.xiaomi_mp5_be04_air_purifier' },
   { key: 'hood', name: '油烟机', icon: 'mdi:range-hood', ent: 'fan.xiaomi_jws3p_0e59_hood' },
-  { key: 'ac_living', name: '客厅空调', icon: 'mdi:air-conditioner', ent: 'climate.ke_ting_ke_ting_kong_diao_wen_kong_qi' },
   { key: 'water', name: '净水器', icon: 'mdi:water-percent', match: /净水/ },
+  { key: 'tesla', name: '特斯拉', icon: 'mdi:car-electric', match: /特斯拉|tesla/i },
 ];
 
 const CSS = `
@@ -77,6 +77,21 @@ const CSS = `
 .tile .tv{font-size:15px;font-weight:650;color:#f0f6ff;}
 .tile .tv small{font-size:10.5px;color:#7286a2;font-weight:400;}
 .tile.on{background:linear-gradient(168deg,rgba(255,176,80,.16),rgba(20,16,10,.9));border-color:rgba(255,176,80,.32);}
+
+/* 空调卡 */
+.acs{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;}
+.ac{padding:10px 11px;cursor:pointer;position:relative;transition:.18s;overflow:hidden;}
+.ac:hover{transform:translateY(-2px);border-color:rgba(90,150,255,.36);}
+.ac .ah{display:flex;align-items:center;gap:5px;}
+.ac ha-icon{--mdc-icon-size:15px;color:#9db4d4;}
+.ac .an{font-size:11.5px;color:#c7d6e9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ac .at{font-size:19px;font-weight:650;color:#eef4ff;margin-top:5px;font-variant-numeric:tabular-nums;}
+.ac .at small{font-size:10.5px;color:#7286a2;font-weight:400;}
+.ac .as{font-size:10px;color:#6f829c;margin-top:2px;}
+.ac.on{background:linear-gradient(168deg,rgba(90,150,255,.16),rgba(12,16,26,.92));border-color:rgba(90,150,255,.4);}
+.ac.on ha-icon{color:#7fb6ff;}
+.ac.on .at small{color:#8fb8ff;}
+.ac .mode{position:absolute;right:9px;bottom:9px;font-size:9.5px;color:#8fb8ff;}
 
 /* 常用设备 */
 .devs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;}
@@ -277,6 +292,11 @@ class Xiaoboard extends HTMLElement {
       const st = id ? this._hass.states[id] : null;
       s += slot.key + (st ? st.state : 'none');
     }
+    for (const id of Object.keys(this._hass.states)) {
+      if (!id.startsWith('climate.')) continue;
+      const st = this._hass.states[id];
+      s += id + st.state + ((st.attributes && st.attributes.temperature) || '') + ((st.attributes && st.attributes.current_temperature) || '');
+    }
     return s;
   }
 
@@ -297,6 +317,8 @@ class Xiaoboard extends HTMLElement {
         <div class="body">
           <div class="main">
             <div class="tiles"></div>
+            <div class="rtitle"><s></s>空调</div>
+            <div class="acs"></div>
             <div class="rtitle"><s></s>常用设备</div>
             <div class="devs"></div>
             <div class="rtitle"><s></s>空间</div>
@@ -365,6 +387,11 @@ class Xiaoboard extends HTMLElement {
       const d = e.target.closest('.dev');
       if (!d || d.classList.contains('empty')) return;
       this._toggleDevice(d.dataset.id);
+    });
+    root.querySelector('.acs').addEventListener('click', (e) => {
+      const c = e.target.closest('.ac');
+      if (!c) return;
+      this._toggleDevice(c.dataset.id);
     });
     root.querySelector('.tiles').addEventListener('click', (e) => {
       const t = e.target.closest('.tile');
@@ -464,6 +491,38 @@ class Xiaoboard extends HTMLElement {
     ];
     root.querySelector('.tiles').innerHTML = tiles.map((t) => `<div class="tile card${t.on ? ' on' : ''}" data-key="${t.key}">
       <ha-icon icon="${t.icon}"></ha-icon><div class="tt">${t.tt}</div><div class="tv">${t.tv}</div></div>`).join('');
+
+    /* 空调（5 台全摆上） */
+    const acAreas = areas;
+    const climAll = Object.keys(this._hass.states).filter((id) => id.startsWith('climate.'));
+    const areaOfClim = {};
+    const devsReg = this._hass.devices || {};
+    const entsReg = this._hass.entities || {};
+    climAll.forEach((id) => {
+      const ent = entsReg[id] || {};
+      const dev = devsReg[ent.device_id] || {};
+      const aid = ent.area_id || dev.area_id || '';
+      areaOfClim[id] = aid;
+    });
+    const ordArea = {};
+    areas.forEach((a, i) => { ordArea[a.id] = i; });
+    climAll.sort((x, y) => (ordArea[areaOfClim[x]] ?? 99) - (ordArea[areaOfClim[y]] ?? 99));
+    root.querySelector('.acs').innerHTML = climAll.map((id) => {
+      const st = this._hass.states[id];
+      const at = st.attributes || {};
+      const on = st.state !== 'off';
+      const aid = areaOfClim[id];
+      const roomName = areas.find((a) => a.id === aid)?.name || (at.friendly_name || '空调');
+      const setT = at.temperature != null ? Math.round(at.temperature) : null;
+      const curT = at.current_temperature != null ? at.current_temperature : null;
+      const modeTxt = { off: '关闭', cool: '制冷', heat: '制热', dry: '除湿', fan_only: '送风', auto: '自动', heat_cool: '自动' }[st.state] || st.state;
+      return `<div class="ac card${on ? ' on' : ''}" data-id="${id}">
+        <div class="ah"><ha-icon icon="mdi:${on ? 'snowflake' : 'air-conditioner'}"></ha-icon><span class="an">${roomName}</span></div>
+        <div class="at">${setT != null && on ? setT + '<small>°C</small>' : '<small>—</small>'}</div>
+        <div class="as">${on ? (curT != null ? '室温 ' + curT + '°C · ' : '') + modeTxt : '已关闭'}</div>
+        <span class="mode">${on ? modeTxt : ''}</span>
+      </div>`;
+    }).join('') || '<div class="empty">未接入空调</div>';
 
     /* 常用设备（含未接入占位） */
     root.querySelector('.devs').innerHTML = DEVICE_SLOTS.map((slot) => {
