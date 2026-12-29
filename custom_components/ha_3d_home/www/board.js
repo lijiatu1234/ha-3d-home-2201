@@ -349,9 +349,10 @@ const CSS = `
 .ac{padding:6px 7px !important;border-radius:10px !important;gap:1px !important;}
 .ac .an{font-size:10.5px !important;gap:4px !important;}
 .ac .an ha-icon{--mdc-icon-size:13px !important;}
-.ac .av{font-size:15px !important;line-height:1.2;}
-.ac .as{font-size:9px !important;}
-.ac .ab{display:none !important;}
+.ac .at{font-size:15px !important;line-height:1.25 !important;margin-top:2px !important;}
+.ac .at small{font-size:9.5px !important;}
+.ac .as{font-size:8.5px !important;margin-top:0 !important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ac .mode{display:none !important;}
 /* 空间 · 三列 */
 .rooms{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:6px !important;}
 .rm{padding:6px 7px !important;border-radius:10px !important;gap:1px !important;display:flex;flex-direction:column;cursor:pointer;transition:.18s;}
@@ -1047,6 +1048,9 @@ class Xiaoboard extends HTMLElement {
     /* 快捷场景（磁贴已按本轮要求移除，仅留变量供统计） */
     const clim = Object.keys(this._hass.states).filter((id) => id.startsWith('climate.'));
     const climOn = clim.filter((id) => this._hass.states[id].state !== 'off');
+    const vacId = 'vacuum.roborock_ca86_2mv3_robot_cleaner';
+    const vac = this._hass.states[vacId];
+    const vacTxt = vac ? ({ docked: '在充电', charging: '充电中', cleaning: '清扫中', returning: '回充中', idle: '待机', paused: '暂停' }[vac.state] || vac.state) : '--';
 
     /* 空调（5 台全摆上） */
     const acAreas = areas;
