@@ -460,6 +460,28 @@ class Xiaoboard extends HTMLElement {
     setTimeout(tick, 600);
   }
 
+  /* 无 HLS 能力的云台机：按 2 秒刷新快照，做成接近实时的画面 */
+  _startCamRefresh() {
+    if (this._camTimer) return;
+    this._camTimer = setInterval(() => {
+      if (document.hidden) return;
+      const box = this.shadowRoot && this.shadowRoot.querySelector('.cams');
+      if (!box) return;
+      box.querySelectorAll('.cam').forEach((c) => {
+        if (c.querySelector('ha-camera-stream')) return;
+        const st = this._hass.states[c.dataset.id];
+        const pic = st && st.attributes && st.attributes.entity_picture;
+        const img = c.querySelector('img');
+        if (!pic || !img) return;
+        img.src = pic + (pic.includes('?') ? '&' : '?') + '_=' + Date.now();
+      });
+    }, 2000);
+  }
+
+  disconnectedCallback() {
+    if (this._camTimer) { clearInterval(this._camTimer); this._camTimer = null; }
+  }
+
   _moreInfo(id) {
     if (!id) return;
     this.dispatchEvent(new CustomEvent('hass-more-info', {
@@ -654,6 +676,7 @@ class Xiaoboard extends HTMLElement {
       el.hass = this._hass;
       el.stateObj = st;
     });
+    this._startCamRefresh();
 
     /* 右栏 */
     const sel = this._room === '__all__' ? null : areas.find((a) => a.id === this._room);
