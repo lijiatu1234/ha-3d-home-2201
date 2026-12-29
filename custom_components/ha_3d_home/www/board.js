@@ -75,8 +75,8 @@ const CSS = `
   background:#c9d8ec;transition:.2s;}
 .sw.on{background:linear-gradient(135deg,#ffb14d,#ffd08a);}
 .sw.on::after{left:19px;background:#fff;}
-.slide{display:flex;align-items:center;gap:6px;flex:0 0 122px;min-width:122px;overflow:hidden;}
-.slide em{flex:0 0 32px;font-style:normal;font-size:10.5px;color:#ffc06a;text-align:right;}
+.slide{display:flex;align-items:center;gap:5px;flex:0 0 128px;min-width:128px;overflow:hidden;}
+.slide em{flex:0 0 38px;font-style:normal;font-size:10.5px;color:#ffc06a;text-align:right;white-space:nowrap;}
 .slide input{width:84px;min-width:84px;max-width:84px;height:3px;-webkit-appearance:none;appearance:none;border-radius:3px;background:rgba(255,255,255,.18);flex:0 0 84px;}
 .slide input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;
   background:#ffc06a;box-shadow:0 0 8px rgba(255,192,106,.6);cursor:pointer;}
