@@ -1,6 +1,5 @@
 {
-  "name": "30-1-2201 3D Home",
-  "content_in_root": true,
+  "name": "30-1-2201 3D Assets",
   "render_readme": true,
   "homeassistant": "2024.1.0"
 }
