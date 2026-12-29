@@ -62,6 +62,23 @@ const LIGHT_GATES = [
 /* 油烟机自带照明不算「灯」，不参与灯光统计与灯具列表 */
 const NOT_A_LIGHT = /油烟机|抽油烟|range ?hood|hood/i;
 
+/* 天气：优先用集成里的小米天气传感器，没有就退回 HA 自带 weather 实体 */
+const WX_CN = {
+  sunny: '晴', clear: '晴', partlycloudy: '多云', cloudy: '多云', 'partly-cloudy': '多云',
+  overcast: '阴', rain: '雨', rainy: '雨', pouring: '大雨', lightning: '雷阵雨',
+  'lightning-rainy': '雷阵雨', snowy: '雪', 'snowy-rainy': '雨夹雪', fog: '雾',
+  hail: '冰雹', windy: '大风', 'windy-variant': '大风', exceptional: '异常天气',
+};
+const WX_ICON = [
+  [/雷/, 'mdi:weather-lightning'],
+  [/暴雨|大雨|中雨|小雨|雨夹雪|雨/, 'mdi:weather-rainy'],
+  [/雪|冰雹/, 'mdi:weather-snowy'],
+  [/雾|霾|沙尘|浮尘|扬沙/, 'mdi:weather-fog'],
+  [/阴/, 'mdi:weather-cloudy'],
+  [/多云/, 'mdi:weather-partly-cloudy'],
+  [/晴/, 'mdi:weather-sunny'],
+];
+
 const CSS = `
 :host{display:block;height:100%;}
 *{box-sizing:border-box;}
@@ -143,6 +160,23 @@ const CSS = `
 .dev.warn{border-color:rgba(255,120,60,.5);background:linear-gradient(168deg,rgba(255,110,50,.16),rgba(20,12,8,.94));}
 .dev.warn ha-icon{color:#ff9a5a;}
 .dev .dw{color:#ff9a5a;font-weight:700;}
+
+/* 天气 */
+.wx{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 14px;}
+.wxmain{display:flex;align-items:center;gap:11px;min-width:150px;}
+.wxmain ha-icon{--mdc-icon-size:38px;color:#7fb6ff;}
+.wxt{font-size:26px;font-weight:700;color:#eaf3ff;letter-spacing:.5px;line-height:1.1;}
+.wxt small{font-size:12px;color:#8fa0b8;margin-left:2px;font-weight:500;}
+.wxc{font-size:11.5px;color:#8fa7c4;margin-top:2px;}
+.wxgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1;min-width:210px;}
+.wxk{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:6px 9px;}
+.wxk i{display:block;font-style:normal;font-size:10px;color:#7286a2;}
+.wxk b{font-size:12.5px;color:#e8f1fc;font-weight:650;}
+.wxf{flex:1 0 100%;display:flex;gap:8px;flex-wrap:wrap;}
+.wxd{font-size:11px;color:#c2d3e8;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);
+  border-radius:9px;padding:4px 9px;display:flex;align-items:center;gap:5px;}
+.wxd ha-icon{--mdc-icon-size:14px;color:#8fb0e0;}
+.wxd em{font-style:normal;color:#7286a2;}
 .power{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
 .pw{padding:11px 13px;cursor:pointer;transition:.2s;}
 .pw:hover{transform:translateY(-2px);border-color:rgba(90,150,255,.36);}
@@ -359,6 +393,46 @@ class Xiaoboard extends HTMLElement {
     return null;
   }
 
+  _wx() {
+    const h = this._hass;
+    if (!h) return null;
+    const g = (k) => {
+      const st = h.states['sensor.xiaomi_weather_' + k];
+      return st && st.state !== 'unavailable' && st.state !== 'unknown' ? st : null;
+    };
+    const cond = g('condition');
+    const temp = g('temperature');
+    if (cond && temp) {
+      const fc = g('forecast');
+      const aqi = g('aqi');
+      const aq = (aqi && aqi.attributes) || {};
+      return {
+        src: '小米天气', cond: cond.state, temp: temp.state,
+        feel: g('feels_like'), hum: g('humidity'), wind: g('wind_speed'), uv: g('uv_index'),
+        aqi: aqi ? aqi.state : null, aqiLevel: aq.level || '',
+        fc: (fc && fc.attributes && fc.attributes.forecast) || null,
+      };
+    }
+    const wid = Object.keys(h.states).find((id) => id.startsWith('weather.'));
+    if (!wid) return null;
+    const st = h.states[wid];
+    const a = st.attributes || {};
+    const fc = (a.forecast || []).slice(0, 5).map((f) => ({
+      date: String(f.datetime || '').slice(0, 10),
+      day: WX_CN[f.condition] || f.condition || '未知',
+      night: '',
+      high: f.temperature != null ? Math.round(f.temperature) : null,
+      low: f.templow != null ? Math.round(f.templow) : null,
+    }));
+    return {
+      src: 'HA 天气', cond: WX_CN[st.state] || st.state,
+      temp: a.temperature != null ? Math.round(a.temperature) : '--',
+      feel: null, hum: a.humidity != null ? { state: Math.round(a.humidity) } : null,
+      wind: a.wind_speed != null ? { state: a.wind_speed } : null, uv: null,
+      aqi: null, aqiLevel: '', fc,
+    };
+  }
+
   _findEntity(slot) {
     const h = this._hass;
     if (!h) return null;
@@ -402,7 +476,7 @@ class Xiaoboard extends HTMLElement {
       if (/^switch\.(linp|seomsh)_/.test(ch) && this._hass.states[ch].state === 'on') s += ch + '1';
     }
     for (const id of Object.keys(this._hass.states)) {
-      if (!/haier/i.test(id)) continue;
+      if (!/haier|xiaomi_weather|^weather\./i.test(id)) continue;
       s += id + this._hass.states[id].state;
     }
     for (const slot of DEVICE_SLOTS) {
@@ -435,6 +509,8 @@ class Xiaoboard extends HTMLElement {
         <div class="body">
           <div class="main">
             <div class="tiles"></div>
+            <div class="rtitle"><s></s>天气 · 小米</div>
+            <div class="wx"></div>
             <div class="rtitle"><s></s>空调</div>
             <div class="acs"></div>
             <div class="rtitle"><s></s>常用设备</div>
@@ -693,6 +769,33 @@ class Xiaoboard extends HTMLElement {
         <div class="ds">${txt}</div></div>`;
     }).join('');
 
+    /* 天气 · 小米 */
+    const wx = this._wx();
+    const wicon = (txt) => {
+      for (const [re, ic] of WX_ICON) if (re.test(txt || '')) return ic;
+      return 'mdi:weather-partly-cloudy';
+    };
+    if (wx) {
+      const days = (wx.fc || []).slice(0, 4);
+      const chips = days.map((d, i) => {
+        const label = i === 0 ? '今天' : i === 1 ? '明天' : i === 2 ? '后天' : (d.date ? d.date.slice(5) : '');
+        return `<div class="wxd"><ha-icon icon="${wicon(d.day)}"></ha-icon><em>${label}</em>${d.day}${d.high != null ? ' ' + d.high + '°' : ''}${d.low != null ? '~' + d.low + '°' : ''}</div>`;
+      }).join('');
+      const kk = (t, v) => `<div class="wxk"><i>${t}</i><b>${v}</b></div>`;
+      root.querySelector('.wx').innerHTML = `<div class="wxmain"><ha-icon icon="${wicon(wx.cond)}"></ha-icon>
+        <div><div class="wxt">${wx.temp}<small>°C</small></div>
+        <div class="wxc">${wx.cond}${wx.feel ? ' · 体感 ' + wx.feel.state + '°' : ''} · ${wx.src}</div></div></div>
+        <div class="wxgrid">
+          ${kk('湿度', wx.hum ? Math.round(wx.hum.state) + '%' : '--')}
+          ${kk('风速', wx.wind ? wx.wind.state + ' km/h' : '--')}
+          ${kk('空气', wx.aqi ? wx.aqi + ' ' + (wx.aqiLevel || '') : '--')}
+          ${kk('紫外线', wx.uv ? wx.uv.state : '--')}
+        </div>
+        ${chips ? `<div class="wxf">${chips}</div>` : ''}`;
+    } else {
+      root.querySelector('.wx').innerHTML = '<div class="empty" style="grid-column:span 2">未接入天气</div>';
+    }
+
     /* 电费 · 国家电网（只取当前可用户号） */
     const base = this._sgBase();
     const sgv = (k) => {
@@ -781,7 +884,7 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.metrics').innerHTML = [
       ['温度', t ? t.state + '°' : '--'],
       ['湿度', hum ? Math.round(hum.state) + '%' : '--'],
-      ['空气', co2 ? co2.state + 'ppm' : (onIds.length ? '优' : '待测')],
+      ['空气', co2 ? co2.state + 'ppm' : (wx && wx.aqiLevel ? wx.aqiLevel : '--')],
     ].map(([k, v]) => `<div class="metric"><i>${k}</i><b>${v}</b></div>`).join('');
 
     root.querySelectorAll('.tab').forEach((el) => el.classList.toggle('on', el.dataset.tab === this._tab));
