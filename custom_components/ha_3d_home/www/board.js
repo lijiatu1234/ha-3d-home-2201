@@ -15,11 +15,11 @@ const ROOM_ORDER = ['客厅', '餐厅', '厨房', '主卧', '儿童房', '书房
 
 /* 常用设备：能用实体就绑实体，绑不到就留「待接入」占位 */
 const DEVICE_SLOTS = [
-  { key: 'vacuum', name: '扫地机器人', icon: 'mdi:robot-vacuum', ent: 'vacuum.roborock_ca86_2mv3_robot_cleaner', dom: 'vacuum' },
+  { key: 'vacuum', name: '扫地机', icon: 'mdi:robot-vacuum', ent: 'vacuum.roborock_ca86_2mv3_robot_cleaner', dom: 'vacuum' },
   { key: 'dish', name: '洗碗机', icon: 'mdi:dishwasher', match: /洗碗/i },
   { key: 'washer', name: '洗衣机', icon: 'mdi:washing-machine', match: /洗衣机|洗衣机房|洗衣设备/ },
   { key: 'dryer', name: '烘干机', icon: 'mdi:tumble-dryer', match: /烘干/ },
-  { key: 'purifier', name: '空气净化器', icon: 'mdi:air-purifier', ent: 'fan.xiaomi_mp5_be04_air_purifier' },
+  { key: 'purifier', name: '净化器', icon: 'mdi:air-purifier', ent: 'fan.xiaomi_mp5_be04_air_purifier' },
   { key: 'hood', name: '油烟机', icon: 'mdi:range-hood', ent: 'fan.xiaomi_jws3p_0e59_hood' },
   { key: 'water', name: '净水器', icon: 'mdi:water-percent', match: /净水/ },
   { key: 'fridge', name: '冰箱', icon: 'mdi:fridge-outline',
@@ -344,18 +344,19 @@ const CSS = `
 .pw .pk{font-size:9px !important;}
 .pw .pv{font-size:13px !important;}
 .pw .pv small{font-size:9px !important;}
-/* 空调 5 台 · 两列迷你 */
-.acs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;}
-.ac{padding:6px 7px !important;border-radius:10px !important;gap:1px !important;}
+/* 空调 5 台 · 横向迷你（名称 + 设定温度同排） */
+.acs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:5px !important;}
+.ac{padding:5px 8px !important;border-radius:9px !important;gap:0 !important;display:flex;flex-direction:row;align-items:center;justify-content:space-between;}
+.ac .ah{display:flex;align-items:center;gap:4px;min-width:0;}
 .ac .an{font-size:10.5px !important;gap:4px !important;}
 .ac .an ha-icon{--mdc-icon-size:13px !important;}
-.ac .at{font-size:15px !important;line-height:1.25 !important;margin-top:2px !important;}
-.ac .at small{font-size:9.5px !important;}
-.ac .as{font-size:8.5px !important;margin-top:0 !important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ac .at{font-size:13px !important;line-height:1.1 !important;margin:0 !important;}
+.ac .at small{font-size:9px !important;}
+.ac .as{display:none !important;}
 .ac .mode{display:none !important;}
 /* 空间 · 三列 */
-.rooms{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:6px !important;}
-.rm{padding:6px 7px !important;border-radius:10px !important;gap:1px !important;display:flex;flex-direction:column;cursor:pointer;transition:.18s;}
+.rooms{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:5px !important;}
+.rm{padding:4px 6px !important;border-radius:9px !important;gap:0 !important;display:flex;flex-direction:column;cursor:pointer;transition:.18s;}
 .rm:hover{border-color:rgba(90,150,255,.36);}
 .rm .rmn{font-size:10.5px !important;color:#d7e5f6;display:flex;align-items:center;gap:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .rm .rmn ha-icon{--mdc-icon-size:12px !important;}
@@ -1251,10 +1252,6 @@ class Xiaoboard extends HTMLElement {
         card('', 'mdi:receipt-text-outline', '本月电费', est ? est.state : '--', '元', est && est.entity_id),
         card('', 'mdi:lightning-bolt-outline', '当月用电', mon ? mon.state : '--', 'kWh', mon && mon.entity_id),
         card('', 'mdi:chart-bell-curve-cumulative', '今日用电', day ? day.state : '--', 'kWh', day && day.entity_id),
-        card('', 'mdi:history', '上月用电', lmn ? lmn.state : '--', 'kWh', lmn && lmn.entity_id),
-        card('', 'mdi:cash-multiple', '上月电费', lmc ? lmc.state : '--', '元', lmc && lmc.entity_id),
-        card('', 'mdi:calendar-year-outline', '年度用电', yn ? yn.state : '--', 'kWh', yn && yn.entity_id),
-        card('', 'mdi:sigma', '年度电费', yc ? yc.state : '--', '元', yc && yc.entity_id),
       ].join('');
       root.querySelector('.power').dataset.days = days != null ? days : '';
     } else {
