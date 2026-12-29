@@ -128,16 +128,19 @@ const CSS = `
   background:radial-gradient(circle,rgba(255,196,120,.55),transparent 70%);opacity:0;transition:.25s;}
 .room.lit .glow{opacity:1;}
 
-/* 监控 */
-.cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
-.cam{position:relative;overflow:hidden;cursor:pointer;padding:0;background:#05080d;min-height:86px;}
-.cam img{width:100%;height:94px;object-fit:cover;display:block;opacity:.94;}
-.cam span{position:absolute;left:8px;bottom:6px;right:8px;font-size:10.5px;color:#e6eefb;
+/* 监控（实时画面） */
+.cams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.cam{position:relative;overflow:hidden;cursor:pointer;padding:0;background:#05080d;height:94px;}
+.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5;transition:.3s;}
+.cam ha-camera-stream{position:absolute;inset:0;display:block;overflow:hidden;border-radius:12px;
+  --video-max-height:100%;}
+.cam.live img{opacity:0;}
+.cam span{position:absolute;left:8px;bottom:6px;right:8px;font-size:10.5px;color:#e6eefb;z-index:3;
   text-shadow:0 1px 5px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.cam::after{content:"";position:absolute;inset:0;pointer-events:none;
+.cam::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
   background:linear-gradient(180deg,rgba(0,0,0,0) 42%,rgba(0,0,0,.68));}
 .cam i{position:absolute;top:7px;left:8px;width:6px;height:6px;border-radius:50%;background:#ff5f5f;
-  box-shadow:0 0 7px #ff5f5f;z-index:2;}
+  box-shadow:0 0 7px #ff5f5f;z-index:3;}
 
 /* ---------- 右侧当前空间 ---------- */
 .right{width:360px;flex:0 0 360px;display:flex;flex-direction:column;gap:10px;padding:13px;overflow:hidden;}
@@ -316,7 +319,6 @@ class Xiaoboard extends HTMLElement {
       const st = this._hass.states[id];
       s += id + st.state + ((st.attributes && st.attributes.temperature) || '') + ((st.attributes && st.attributes.current_temperature) || '');
     }
-    s += 'cam' + Math.floor(Date.now() / 15000);
     return s;
   }
 
@@ -343,10 +345,10 @@ class Xiaoboard extends HTMLElement {
             <div class="devs"></div>
             <div class="rtitle"><s></s>空间</div>
             <div class="rooms"></div>
-            <div class="rtitle"><s></s>监控</div>
-            <div class="cams"></div>
           </div>
           <div class="right card">
+            <div class="rtitle"><s></s>监控</div>
+            <div class="cams"></div>
             <div class="rhead"><h3 class="r-name">全屋</h3><span class="r-sub">灯光总览</span></div>
             <div class="metrics"></div>
             <div class="tabs">
@@ -445,6 +447,17 @@ class Xiaoboard extends HTMLElement {
     } else if (dom === 'fan' || dom === 'switch' || dom === 'light') {
       this._hass.callService(dom, st.state === 'on' ? 'turn_off' : 'turn_on', { entity_id: id });
     }
+  }
+
+  _watchCam(box, el) {
+    let n = 0;
+    const tick = () => {
+      n += 1;
+      const v = el.shadowRoot && el.shadowRoot.querySelector('video');
+      if (v && v.videoWidth > 0 && v.readyState >= 2) { box.classList.add('live'); return; }
+      if (n < 40 && el.isConnected) setTimeout(tick, 500);
+    };
+    setTimeout(tick, 600);
   }
 
   _moreInfo(id) {
@@ -606,22 +619,41 @@ class Xiaoboard extends HTMLElement {
       </div>`;
     })).join('');
 
-    /* 监控（camera 快照，点击放大） */
+    /* 监控（实时画面，右上角） */
     const cams = Object.keys(this._hass.states)
       .filter((id) => id.startsWith('camera.'))
       .filter((id) => {
         const at = (this._hass.states[id] || {}).attributes || {};
         return !!at.entity_picture;
       });
-    const bucket = Math.floor(Date.now() / 15000);
-    root.querySelector('.cams').innerHTML = cams.map((id) => {
-      const st = this._hass.states[id] || { attributes: {} };
-      const at = st.attributes || {};
-      const nm = (at.friendly_name || id).replace(/\s*(摄像机控制|camera control)/i, '');
-      const src = at.entity_picture + (at.entity_picture.includes('?') ? '&' : '?') + '_=' + bucket;
-      return `<div class="cam card" data-id="${id}" title="${nm}">
-        <i></i><img src="${src}" alt="${nm}"><span>${nm}</span></div>`;
-    }).join('') || '<div class="empty">未接入摄像头</div>';
+    const camBox = root.querySelector('.cams');
+    const camSig = cams.join(',');
+    if (camSig !== this._camSig) {
+      this._camSig = camSig;
+      camBox.innerHTML = cams.map((id) => {
+        const st = this._hass.states[id] || { attributes: {} };
+        const at = st.attributes || {};
+        const nm = (at.friendly_name || id).replace(/\s*(摄像机控制|camera control)/i, '');
+        return `<div class="cam card" data-id="${id}" title="${nm}">
+        <i></i><img src="${at.entity_picture}" alt=""><span>${nm}</span></div>`;
+      }).join('') || '<div class="empty">未接入摄像头</div>';
+    }
+    cams.forEach((id) => {
+      const box = camBox.querySelector('.cam[data-id="' + id + '"]');
+      const st = this._hass.states[id];
+      if (!box || !st) return;
+      const sup = (st.attributes && st.attributes.supported_features) || 0;
+      if (!(sup & 2)) return;                     // 不支持 stream 的摄像头保持快照
+      let el = box.querySelector('ha-camera-stream');
+      if (!el) {
+        el = document.createElement('ha-camera-stream');
+        el.setAttribute('idle-mode', 'auto');
+        box.appendChild(el);
+        this._watchCam(box, el);
+      }
+      el.hass = this._hass;
+      el.stateObj = st;
+    });
 
     /* 右栏 */
     const sel = this._room === '__all__' ? null : areas.find((a) => a.id === this._room);
