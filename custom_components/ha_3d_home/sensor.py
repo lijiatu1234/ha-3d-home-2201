@@ -95,14 +95,44 @@ def _daily_val(d: dict[str, Any], key: str) -> list[Any]:
     return node.get("value") or []
 
 
+def _sun(d: dict[str, Any], idx: int = 0, which: str = "from") -> str | None:
+    """日出日落：取逐日数组里第 idx 天的 from/to，输出 HH:MM。"""
+    items = _daily(d).get("sunRiseSet", {}).get("value") or []
+    if len(items) > idx and isinstance(items[idx], dict):
+        iso = items[idx].get(which)
+        if iso:
+            return str(iso)[11:16]
+    return None
+
+
+def _hourly(d: dict[str, Any], limit: int = 24) -> list[dict[str, Any]]:
+    h = d.get("forecastHourly") or {}
+    temps = (h.get("temperature") or {}).get("value") or []
+    codes = (h.get("weather") or {}).get("value") or []
+    winds = (h.get("wind") or {}).get("value") or []
+    out: list[dict[str, Any]] = []
+    for i, code in enumerate(codes[:limit]):
+        dt = ""
+        if i < len(winds) and isinstance(winds[i], dict):
+            dt = str(winds[i].get("datetime") or "")[11:16]
+        out.append({
+            "t": dt,
+            "temp": temps[i] if i < len(temps) else None,
+            "wx": _cn(code),
+            "code": code,
+        })
+    return out
+
+
 def _forecast_list(d: dict[str, Any]) -> list[dict[str, Any]]:
-    """把逐日 from/to 数组拼成 [{date, day, night, high, low}]。"""
+    """把逐日 from/to 数组拼成 [{date, day, night, high, low, pop}]。"""
     dates: list[str] = []
     for item in _daily(d).get("sunRiseSet", {}).get("value") or []:
         if isinstance(item, dict) and item.get("from"):
             dates.append(str(item["from"])[:10])
     temps = _daily_val(d, "temperature")
     weather = _daily_val(d, "weather")
+    pops = _daily_val(d, "precipitationProbability")
     out: list[dict[str, Any]] = []
     for i, w in enumerate(weather[:7]):
         t = temps[i] if i < len(temps) else {}
@@ -112,6 +142,7 @@ def _forecast_list(d: dict[str, Any]) -> list[dict[str, Any]]:
             "night": _cn(w.get("to")) if isinstance(w, dict) else "未知",
             "high": _val(t.get("from")) if isinstance(t, dict) else None,
             "low": _val(t.get("to")) if isinstance(t, dict) else None,
+            "pop": pops[i] if i < len(pops) else None,
         })
     return out
 
@@ -153,6 +184,27 @@ SPECS: list[dict[str, Any]] = [
     {
         "key": "uv_index", "name": "紫外线指数", "icon": "mdi:sunglasses",
         "fn": lambda d: (_today(d).get("uvIndex")),
+    },
+    {
+        "key": "pressure", "name": "气压", "icon": "mdi:gauge", "unit": "hPa",
+        "fn": lambda d: _val(_today(d).get("pressure")),
+    },
+    {
+        "key": "visibility", "name": "能见度", "icon": "mdi:eye-outline", "unit": "km",
+        "fn": lambda d: (_val(_today(d).get("visibility")) or None),
+    },
+    {
+        "key": "sunrise", "name": "日出时间", "icon": "mdi:weather-sunset-up",
+        "fn": lambda d: _sun(d, 0, "from"),
+    },
+    {
+        "key": "sunset", "name": "日落时间", "icon": "mdi:weather-sunset-down",
+        "fn": lambda d: _sun(d, 0, "to"),
+    },
+    {
+        "key": "hourly", "name": "逐小时天气", "icon": "mdi:chart-timeline-variant",
+        "fn": lambda d: (_hourly(d, 1) or [{}])[0].get("wx", "未知"),
+        "extra": lambda d: {"hours": _hourly(d, 24)},
     },
     {
         "key": "forecast", "name": "未来天气", "icon": "mdi:calendar-clock",
