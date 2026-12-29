@@ -306,12 +306,12 @@ const CSS = `
 .rttl{display:flex;align-items:center;gap:6px;font-size:10.5px;color:#8ea7c6;letter-spacing:.6px;margin:0 0 6px;}
 .rttl s{width:3px;height:10px;border-radius:2px;background:linear-gradient(#6ba7ff,#2f6bd8);display:block;}
 .rttl b{margin-left:auto;font-size:10px;color:#7b93b3;font-weight:500;}
-/* 常用设备：4×2 迷你格 */
-.devs{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:6px !important;}
-.dev{padding:7px 6px !important;border-radius:10px !important;gap:2px !important;}
-.dev ha-icon{--mdc-icon-size:17px !important;}
+/* 常用设备：3×3 迷你格 */
+.devs{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:6px !important;}
+.dev{padding:7px 6px !important;border-radius:10px !important;gap:2px !important;min-height:auto !important;}
+.dev ha-icon{--mdc-icon-size:16px !important;}
 .dev .dn{font-size:10.5px !important;}
-.dev .ds{font-size:10px !important;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dev .ds{font-size:8.5px !important;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* 天气紧凑 */
 .card.wx{padding:0 !important;}
 .wx{gap:7px !important;}
@@ -325,10 +325,10 @@ const CSS = `
 .wxsug{gap:3px !important;padding:5px 7px !important;}
 .wxsug .s{font-size:9.5px !important;line-height:1.4;}
 .wxsug .s ha-icon{--mdc-icon-size:11px !important;}
-.wxmet{grid-template-columns:repeat(3,1fr) !important;gap:3px 6px !important;}
-.wxmet .m{font-size:9.5px !important;gap:3px !important;padding:2px 0;}
-.wxmet .m ha-icon{--mdc-icon-size:11px !important;}
-.wxmet .m b{font-size:10px !important;}
+.wxmet{grid-template-columns:repeat(3,1fr) !important;gap:3px 8px !important;padding:8px 12px !important;}
+.wxmet .m{font-size:9px !important;gap:2px !important;padding:1px 0;white-space:nowrap;}
+.wxmet .m ha-icon{display:none !important;}
+.wxmet .m b{font-size:9.5px !important;}
 .wxdays{gap:4px !important;}
 .wxdays .d{padding:4px 2px !important;gap:1px !important;}
 .wxdays .dw{font-size:9.5px !important;}
@@ -338,12 +338,14 @@ const CSS = `
 .wxdays .dl{font-size:9px !important;}
 .wxdays .dp{font-size:8.5px !important;}
 .wxlink{font-size:9px !important;gap:6px !important;flex-wrap:wrap;}
-/* 国家电网：一行 4 个 */
-.power{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:6px !important;}
-.pw{padding:6px 7px !important;border-radius:9px !important;}
-.pw .pk{font-size:9px !important;}
-.pw .pv{font-size:13px !important;}
+/* 国家电网：2×2 紧凑 */
+.power{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;}
+.pw{padding:6px 8px !important;border-radius:9px !important;}
+.pw .pk{font-size:9px !important;white-space:nowrap;gap:4px !important;}
+.pw .pk ha-icon{--mdc-icon-size:11px !important;}
+.pw .pv{font-size:13px !important;white-space:nowrap;}
 .pw .pv small{font-size:9px !important;}
+.pw .pbar{display:none !important;}
 /* 空调 5 台 · 横向迷你（名称 + 设定温度同排） */
 .acs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:5px !important;}
 .ac{padding:5px 8px !important;border-radius:9px !important;gap:0 !important;display:flex;flex-direction:row;align-items:center;justify-content:space-between;}
@@ -1026,8 +1028,21 @@ class Xiaoboard extends HTMLElement {
       const wd = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
       let lunar = '';
       try {
-        lunar = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }).format(now);
-        lunar = lunar.replace(/\d+/g, '').replace(/^年?/, '').trim();
+        const ps = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }).formatToParts(now);
+        const mo = (ps.find((p) => p.type === 'month') || {}).value || '';
+        const dv = (ps.find((p) => p.type === 'day') || {}).value || '';
+        const CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+        const cnDay = (n) => {
+          if (n <= 0 || n > 30) return String(n);
+          if (n <= 10) return '初' + (n === 10 ? '十' : CN[n]);
+          if (n < 20) return '十' + CN[n - 10];
+          if (n === 20) return '二十';
+          if (n < 30) return '廿' + CN[n - 20];
+          return '三十';
+        };
+        const num = parseInt(String(dv).replace(/[^\d]/g, ''), 10);
+        const day = /^\d/.test(String(dv).trim()) && !isNaN(num) ? cnDay(num) : String(dv).replace(/日$/, '');
+        lunar = mo + day;
       } catch (e) { lunar = ''; }
       g2.textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 星期' + wd
         + (lunar ? ' · 农历' + lunar : '');
@@ -1244,11 +1259,7 @@ class Xiaoboard extends HTMLElement {
         <div class="pk"><ha-icon icon="${icon}"></ha-icon>${k}</div>
         <div class="pv">${v}${unit ? `<small>${unit}</small>` : ''}</div></div>`;
       root.querySelector('.power').innerHTML = [
-        `<div class="pw card big" data-id="${bal ? bal.entity_id : ''}">
-          <div class="pk"><ha-icon icon="mdi:wallet-outline"></ha-icon>账户余额</div>
-          <div class="pv">${bal ? bal.state : '--'}<small>元</small></div>
-          <div class="pbar"><i style="width:${!isNaN(b) && b > 0 ? Math.min(100, Math.round((b / (b + (isNaN(m) ? 0 : m))) * 100)) : 0}%"></i></div>
-        </div>`,
+        card('', 'mdi:wallet-outline', '账户余额', bal ? bal.state : '--', '元', bal && bal.entity_id),
         card('', 'mdi:receipt-text-outline', '本月电费', est ? est.state : '--', '元', est && est.entity_id),
         card('', 'mdi:lightning-bolt-outline', '当月用电', mon ? mon.state : '--', 'kWh', mon && mon.entity_id),
         card('', 'mdi:chart-bell-curve-cumulative', '今日用电', day ? day.state : '--', 'kWh', day && day.entity_id),
