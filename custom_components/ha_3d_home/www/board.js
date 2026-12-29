@@ -779,7 +779,9 @@ class Xiaoboard extends HTMLElement {
       const days = (wx.fc || []).slice(0, 4);
       const chips = days.map((d, i) => {
         const label = i === 0 ? '今天' : i === 1 ? '明天' : i === 2 ? '后天' : (d.date ? d.date.slice(5) : '');
-        return `<div class="wxd"><ha-icon icon="${wicon(d.day)}"></ha-icon><em>${label}</em>${d.day}${d.high != null ? ' ' + d.high + '°' : ''}${d.low != null ? '~' + d.low + '°' : ''}</div>`;
+        const num = (v) => (v == null || v === '' || isNaN(Number(v)) ? null : String(Number(v)));
+        const hi = num(d.high), lo = num(d.low);
+        return `<div class="wxd"><ha-icon icon="${wicon(d.day)}"></ha-icon><em>${label}</em>${d.day}${hi != null ? ' ' + hi + '°' : ''}${lo != null ? '~' + lo + '°' : ''}</div>`;
       }).join('');
       const kk = (t, v) => `<div class="wxk"><i>${t}</i><b>${v}</b></div>`;
       root.querySelector('.wx').innerHTML = `<div class="wxmain"><ha-icon icon="${wicon(wx.cond)}"></ha-icon>
@@ -787,7 +789,7 @@ class Xiaoboard extends HTMLElement {
         <div class="wxc">${wx.cond}${wx.feel ? ' · 体感 ' + wx.feel.state + '°' : ''} · ${wx.src}</div></div></div>
         <div class="wxgrid">
           ${kk('湿度', wx.hum ? Math.round(wx.hum.state) + '%' : '--')}
-          ${kk('风速', wx.wind ? wx.wind.state + ' km/h' : '--')}
+          ${kk('风速', wx.wind ? (isNaN(Number(wx.wind.state)) ? wx.wind.state : Math.round(Number(wx.wind.state))) + ' km/h' : '--')}
           ${kk('空气', wx.aqi ? wx.aqi + ' ' + (wx.aqiLevel || '') : '--')}
           ${kk('紫外线', wx.uv ? wx.uv.state : '--')}
         </div>
