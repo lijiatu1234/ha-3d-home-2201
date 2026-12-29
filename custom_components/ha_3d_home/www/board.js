@@ -108,6 +108,19 @@ const CSS = `
 .dev.on ha-icon{color:#ffc06a;}
 .dev.on{border-color:rgba(255,176,80,.28);background:linear-gradient(168deg,rgba(255,176,80,.13),rgba(16,14,10,.92));}
 .dev.empty{border-style:dashed;border-color:rgba(255,255,255,.12);opacity:.62;cursor:default;}
+.power{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.pw{padding:11px 13px;cursor:pointer;transition:.2s;}
+.pw:hover{transform:translateY(-2px);border-color:rgba(90,150,255,.36);}
+.pw .pk{font-size:11px;color:#7d8ba3;display:flex;align-items:center;gap:5px;}
+.pw .pk ha-icon{--mdc-icon-size:13px;color:#8fb0e0;}
+.pw .pv{font-size:19px;font-weight:700;color:#e9f1fb;margin-top:3px;letter-spacing:.3px;}
+.pw .pv small{font-size:11px;color:#8fa0b8;font-weight:500;margin-left:3px;}
+.pw.big{grid-column:span 2;display:flex;align-items:center;gap:14px;
+  background:linear-gradient(168deg,rgba(255,176,80,.14),rgba(16,14,10,.94));border-color:rgba(255,176,80,.3);}
+.pw.big .pk{flex-direction:column;align-items:flex-start;gap:2px;font-size:11.5px;}
+.pw.big .pv{font-size:29px;color:#ffd27a;margin:0;}
+.pw.big .pbar{flex:1;height:5px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;}
+.pw.big .pbar i{display:block;height:100%;background:linear-gradient(90deg,#ffb050,#ffd27a);}
 .dev.empty::after{content:"待接入";position:absolute;top:8px;right:8px;font-size:9.5px;color:#7d8ea6;
   padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.06);}
 
@@ -265,6 +278,17 @@ class Xiaoboard extends HTMLElement {
 
   _on(ids) { return ids.filter((id) => (this._hass.states[id] || {}).state === 'on'); }
 
+  _sgBase() {
+    const h = this._hass;
+    if (!h) return null;
+    for (const id of Object.keys(h.states)) {
+      if (!/^sensor\.state_grid_.+_balance$/.test(id)) continue;
+      const st = h.states[id];
+      if (st && st.state !== 'unavailable' && st.state !== 'unknown') return id.slice(0, -'_balance'.length);
+    }
+    return null;
+  }
+
   _findEntity(slot) {
     const h = this._hass;
     if (!h) return null;
@@ -289,6 +313,13 @@ class Xiaoboard extends HTMLElement {
     if (!this._hass) return '';
     const lights = this._areaLights();
     let s = this._room + this._tab;
+    const sgB = this._sgBase();
+    if (sgB) {
+      for (const k of ['balance', 'esti_amt', 'daily_ele_num', 'month_ele_num', 'last_month_ele_num', 'last_month_ele_cost', 'year_ele_cost', 'year_ele_num']) {
+        const st = this._hass.states[sgB + '_' + k];
+        s += k + (st ? st.state : 'x');
+      }
+    }
     for (const k of Object.keys(lights)) {
       for (const id of lights[k]) {
         const st = this._hass.states[id];
@@ -329,6 +360,8 @@ class Xiaoboard extends HTMLElement {
             <div class="acs"></div>
             <div class="rtitle"><s></s>常用设备</div>
             <div class="devs"></div>
+            <div class="rtitle"><s></s>电费 · 国家电网</div>
+            <div class="power"></div>
             <div class="rtitle"><s></s>空间</div>
             <div class="rooms"></div>
           </div>
@@ -363,6 +396,11 @@ class Xiaoboard extends HTMLElement {
       this._tab = c.dataset.tab;
       this._sig = '';
       this._paint();
+    });
+    root.querySelector('.power').addEventListener('click', (e) => {
+      const c = e.target.closest('.pw');
+      if (!c || !c.dataset.id) return;
+      this._moreInfo(c.dataset.id);
     });
     root.querySelector('.foot').addEventListener('click', (e) => {
       const b = e.target.closest('.btn');
@@ -564,7 +602,53 @@ class Xiaoboard extends HTMLElement {
         <div class="ds">${txt}</div></div>`;
     }).join('');
 
-    /* 空间卡 */
+    /* 电费 · 国家电网（只取当前可用户号） */
+    const base = this._sgBase();
+    const sgv = (k) => {
+      const st = base ? this._hass.states[base + '_' + k] : null;
+      return st && st.state !== 'unavailable' && st.state !== 'unknown' ? st : null;
+    };
+    const bal = sgv('balance');
+    const est = sgv('esti_amt');
+    const day = sgv('daily_ele_num');
+    const mon = sgv('month_ele_num');
+    const lmn = sgv('last_month_ele_num');
+    const lmc = sgv('last_month_ele_cost');
+    const yc = sgv('year_ele_cost');
+    const yn = sgv('year_ele_num');
+    if (bal || est) {
+      const num = (st) => (st ? parseFloat(st.state) : NaN);
+      const b = num(bal);
+      const m = num(est);
+      // 余额还能撑几天：余额 / 本月平均每天电费
+      let days = null;
+      if (!isNaN(b) && !isNaN(m) && m > 0) {
+        const d = new Date().getDate();
+        const perDay = m / d;
+        if (perDay > 0) days = Math.max(0, Math.floor(b / perDay));
+      }
+      const card = (cls, icon, k, v, unit, id) => `<div class="pw card ${cls}" ${id ? `data-id="${id}"` : ''}>
+        <div class="pk"><ha-icon icon="${icon}"></ha-icon>${k}</div>
+        <div class="pv">${v}${unit ? `<small>${unit}</small>` : ''}</div></div>`;
+      root.querySelector('.power').innerHTML = [
+        `<div class="pw card big" data-id="${bal ? bal.entity_id : ''}">
+          <div class="pk"><ha-icon icon="mdi:wallet-outline"></ha-icon>账户余额</div>
+          <div class="pv">${bal ? bal.state : '--'}<small>元</small></div>
+          <div class="pbar"><i style="width:${!isNaN(b) && b > 0 ? Math.min(100, Math.round((b / (b + (isNaN(m) ? 0 : m))) * 100)) : 0}%"></i></div>
+        </div>`,
+        card('', 'mdi:receipt-text-outline', '本月电费', est ? est.state : '--', '元', est && est.entity_id),
+        card('', 'mdi:lightning-bolt-outline', '当月用电', mon ? mon.state : '--', 'kWh', mon && mon.entity_id),
+        card('', 'mdi:chart-bell-curve-cumulative', '今日用电', day ? day.state : '--', 'kWh', day && day.entity_id),
+        card('', 'mdi:history', '上月用电', lmn ? lmn.state : '--', 'kWh', lmn && lmn.entity_id),
+        card('', 'mdi:cash-multiple', '上月电费', lmc ? lmc.state : '--', '元', lmc && lmc.entity_id),
+        card('', 'mdi:calendar-year-outline', '年度用电', yn ? yn.state : '--', 'kWh', yn && yn.entity_id),
+        card('', 'mdi:sigma', '年度电费', yc ? yc.state : '--', '元', yc && yc.entity_id),
+      ].join('');
+      root.querySelector('.power').dataset.days = days != null ? days : '';
+    } else {
+      root.querySelector('.power').innerHTML = '<div class="empty" style="grid-column:span 2">未接入国家电网</div>';
+    }
+
     root.querySelector('.rooms').innerHTML = [`<div class="room card${this._room === '__all__' ? ' sel' : ''}" data-id="__all__">
         <div class="glow"></div>
         <div class="rh"><ha-icon icon="mdi:home-city-outline"></ha-icon><span class="rn">全屋</span></div>
