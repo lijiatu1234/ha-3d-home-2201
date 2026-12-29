@@ -38,8 +38,13 @@ const CSS = `
   border:1px solid rgba(120,170,255,.16);transition:.2s;}
 .rcard:hover{transform:translateY(-2px);border-color:rgba(120,170,255,.42);}
 .rcard.sel{border-color:#4f92ff;box-shadow:0 0 0 1px #4f92ff inset,0 10px 24px rgba(47,123,255,.25);}
+.rcard .hd{display:flex;align-items:center;gap:7px;}
+.rcard .hd ha-icon{--mdc-icon-size:16px;color:#8fb6ee;}
+.rcard.lit .hd ha-icon{color:#ffc06a;}
 .rcard .n{font-size:13.5px;font-weight:600;color:#eaf3ff;}
 .rcard .m{font-size:11px;color:#7fa6d8;margin-top:6px;line-height:1.6;}
+.tag{flex:0 0 auto;font-size:10px;padding:1px 6px;border-radius:6px;color:#9dc0ee;
+  background:rgba(120,170,255,.14);}
 .rcard .glow{position:absolute;right:-14px;top:-14px;width:52px;height:52px;border-radius:50%;
   background:radial-gradient(circle,rgba(255,196,120,.5),transparent 70%);opacity:0;transition:.25s;}
 .rcard.lit .glow{opacity:1;}
@@ -120,6 +125,9 @@ class Xiaoboard extends HTMLElement {
       if (!ent.entity_id || !ent.entity_id.startsWith('light.')) continue;
       const st = h.states[ent.entity_id];
       if (!st || st.state === 'unavailable' || st.state === 'unknown') continue;
+      const nm0 = (st.attributes && st.attributes.friendly_name) || '';
+      // 过滤掉没有中文名的“设备占位灯”（如 Xiaomi_69xxx、rp03_minet…）
+      if (!/[\u4e00-\u9fa5]/.test(nm0)) continue;
       const area = ent.area_id || (devs[ent.device_id] && devs[ent.device_id].area_id) || '_none';
       (out[area] = out[area] || []).push(ent.entity_id);
     }
@@ -155,6 +163,13 @@ class Xiaoboard extends HTMLElement {
       if (!ent) continue;
       const area = ent.area_id || (devs[ent.device_id] && devs[ent.device_id].area_id);
       if (area !== areaId) continue;
+      if (deviceClass === 'temperature') {
+        const v = parseFloat(st.state);
+        if (isNaN(v) || v < 2 || v > 38) continue;
+      } else if (deviceClass === 'humidity') {
+        const v = parseFloat(st.state);
+        if (isNaN(v) || v < 5 || v > 100) continue;
+      }
       return st;
     }
     return null;
@@ -302,7 +317,7 @@ class Xiaoboard extends HTMLElement {
       if (hum) bits.push(Math.round(hum.state) + '%');
       return `<div class="rcard${on ? ' lit' : ''}${this._room === a.id ? ' sel' : ''}" data-id="${a.id}">
         <div class="glow"></div>
-        <div class="n">${a.name}</div>
+        <div class="hd"><ha-icon icon="${AREA_ICON[a.name] || 'mdi:home-outline'}"></ha-icon><span class="n">${a.name}</span></div>
         <div class="m">${bits.join(' · ')}</div>
       </div>`;
     }).join('') || '<div class="empty">暂无区域数据</div>';
@@ -314,8 +329,14 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.r-sub').textContent = `灯光 ${this._on(scope).length}/${scope.length}`;
 
     const keyArea = sel ? sel.id : (areas[0] && areas[0].id);
-    const t = keyArea ? this._sen(keyArea, 'temperature') : null;
-    const hum = keyArea ? this._sen(keyArea, 'humidity') : null;
+    let t = keyArea ? this._sen(keyArea, 'temperature') : null;
+    let hum = keyArea ? this._sen(keyArea, 'humidity') : null;
+    if (!sel) {
+      const ts = areas.map((a) => this._sen(a.id, 'temperature')).filter(Boolean).map((x) => parseFloat(x.state)).filter((v) => !isNaN(v));
+      const hs = areas.map((a) => this._sen(a.id, 'humidity')).filter(Boolean).map((x) => parseFloat(x.state)).filter((v) => !isNaN(v));
+      if (ts.length) t = { state: (ts.reduce((p, c) => p + c, 0) / ts.length).toFixed(1) };
+      if (hs.length) hum = { state: Math.round(hs.reduce((p, c) => p + c, 0) / hs.length) };
+    }
     const co2 = keyArea ? this._sen(keyArea, 'carbon_dioxide') : null;
     root.querySelector('.metrics').innerHTML = [
       ['温度', t ? t.state + '°' : '--'],
@@ -330,14 +351,25 @@ class Xiaoboard extends HTMLElement {
     // 列表
     const list = root.querySelector('.list');
     if (this._tab === 'light') {
-      list.innerHTML = scope.map((id) => {
+      const areaOf = {};
+      areas.forEach((a) => a.lights.forEach((id) => { areaOf[id] = a.name; }));
+      const rows = scope.slice();
+      if (!sel) {
+        const ord = {};
+        areas.forEach((a, i) => { ord[a.id] = i; });
+        const aidOf = {};
+        Object.keys(lights).forEach((k) => lights[k].forEach((id) => { aidOf[id] = k; }));
+        rows.sort((x, y) => (ord[aidOf[x]] ?? 99) - (ord[aidOf[y]] ?? 99));
+      }
+      list.innerHTML = rows.map((id) => {
         const st = this._hass.states[id] || { attributes: {} };
         const on = st.state === 'on';
         const nm = (st.attributes && st.attributes.friendly_name) || id;
         const pct = st.attributes && st.attributes.brightness
           ? Math.round((st.attributes.brightness / 255) * 100) : 0;
+        const tag = !sel ? `<span class="tag">${areaOf[id] || '其他'}</span>` : '';
         return `<div class="lrow${on ? ' on' : ''}">
-          <div class="nm" title="${nm}">${nm}</div>
+          ${tag}<div class="nm" title="${nm}">${nm}</div>
           ${on ? `<div class="slide"><input type="range" min="1" max="100" value="${pct}" data-id="${id}"><em>${pct}%</em></div>` : ''}
           <div class="sw${on ? ' on' : ''}" data-id="${id}"></div>
         </div>`;
