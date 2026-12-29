@@ -1,11 +1,12 @@
 {
   "domain": "ha_3d_home",
   "name": "30-1-2201 3D Assets",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "documentation": "https://github.com/lijiatu1234/ha-3d-home-2201",
   "issue_tracker": "https://github.com/lijiatu1234/ha-3d-home-2201/issues",
   "codeowners": ["@lijiatu1234"],
-  "iot_class": "local_polling",
+  "iot_class": "cloud_polling",
   "config_flow": true,
-  "dependencies": []
+  "dependencies": [],
+  "requirements": []
 }

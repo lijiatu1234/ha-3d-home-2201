@@ -1,4 +1,4 @@
-"""30-1-2201 3D Assets — 把 3D 模型与前端口卡资源投递到 /config/www/ha3d。"""
+"""30-1-2201 3D Assets — 把 3D 模型与前端口卡资源投递到 /config/www/ha3d，并附带小米天气传感器。"""
 from __future__ import annotations
 
 import logging
@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 DOMAIN = "ha_3d_home"
+PLATFORMS = ["sensor"]
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -32,8 +33,9 @@ async def async_setup(hass: HomeAssistant, config) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.async_add_executor_job(_copy_assets, hass)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
