@@ -126,8 +126,9 @@ class Xiaoboard extends HTMLElement {
       const st = h.states[ent.entity_id];
       if (!st || st.state === 'unavailable' || st.state === 'unknown') continue;
       const nm0 = (st.attributes && st.attributes.friendly_name) || '';
-      // 过滤掉没有中文名的“设备占位灯”（如 Xiaomi_69xxx、rp03_minet…）
+      // 过滤掉没有中文名的“设备占位灯”和各类指示灯（Xiaomi_69xxx、rp03_minet…、xx 指示灯）
       if (!/[\u4e00-\u9fa5]/.test(nm0)) continue;
+      if (/指示灯|indicator|_/.test(nm0)) continue;
       const area = ent.area_id || (devs[ent.device_id] && devs[ent.device_id].area_id) || '_none';
       (out[area] = out[area] || []).push(ent.entity_id);
     }
