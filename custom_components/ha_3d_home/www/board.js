@@ -375,7 +375,8 @@ class Xiaoboard extends HTMLElement {
 
   _nmOf(id) {
     const st = this._hass.states[id];
-    return (st && st.attributes && st.attributes.friendly_name) || id;
+    const n = (st && st.attributes && st.attributes.friendly_name) || id;
+    return n.replace(/\s+灯$/, '');
   }
 
   /* 组名：多盏取公共前缀；取不到就取公共后缀（如「筒灯」）；再取不到才用首个名 */
@@ -792,8 +793,9 @@ class Xiaoboard extends HTMLElement {
       <span class="go${r.allOn ? ' off' : ''}" data-k="${r.k}" data-id="${r.id}">${r.allOn ? '关闭' : '打开'}</span></div>`).join('')
       || '<div class="empty">没有可操作的设备</div>';
     const acts = this._sheet === 'vacuum' ? null : [{ a: 'on', l: '全部打开' }, { a: 'off', l: '全部关闭' }];
+    const armed = this._sheetArm && Date.now() - (this._sheetArmTs || 0) < 5000 ? this._sheetArm : null;
     sh.querySelector('.sfoot').innerHTML = acts
-      ? acts.map((x) => `<div class="b" data-act="${x.a}" data-lbl="${x.l}" data-armed="0">${x.l}</div>`).join('')
+      ? acts.map((x) => `<div class="b${armed === x.a ? ' armed' : ''}" data-act="${x.a}" data-lbl="${x.l}">${armed === x.a ? '再点一次 · ' + x.l : x.l}</div>`).join('')
       : '';
     sh.querySelector('.sn').style.display = acts ? '' : 'none';
   }
@@ -818,22 +820,20 @@ class Xiaoboard extends HTMLElement {
   }
 
   _sheetAll(act, el) {
-    if (el.dataset.armed !== '1') {
-      el.dataset.armed = '1';
-      el.classList.add('armed');
-      el.textContent = '再点一次 · ' + el.dataset.lbl;
+    /* 两段式确认：状态放在实例上，避免重绘把按钮文案冲掉 */
+    if (this._sheetArm !== act || Date.now() - (this._sheetArmTs || 0) > 5000) {
+      this._sheetArm = act;
+      this._sheetArmTs = Date.now();
+      this._paintSheet();
       clearTimeout(this._armT);
       this._armT = setTimeout(() => {
-        el.dataset.armed = '0';
-        el.classList.remove('armed');
-        el.textContent = el.dataset.lbl;
-      }, 4000);
+        this._sheetArm = null;
+        this._paintSheet();
+      }, 5000);
       return;
     }
     clearTimeout(this._armT);
-    el.dataset.armed = '0';
-    el.classList.remove('armed');
-    el.textContent = el.dataset.lbl;
+    this._sheetArm = null;
     const key = this._sheet;
     this._sheet = null;
     const on = act === 'on';
