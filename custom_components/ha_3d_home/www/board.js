@@ -24,7 +24,39 @@ const DEVICE_SLOTS = [
   { key: 'water', name: '净水器', icon: 'mdi:water-percent', match: /净水/ },
   { key: 'fridge', name: '冰箱', icon: 'mdi:fridge-outline',
     ent: 'sensor.haier_04c9dea550b2_refrigeratortemperaturec',
-    extra: 'sensor.haier_04c9dea550b2_freezertemperaturec' },
+    extra: 'sensor.haier_04c9dea550b2_freezertemperaturec',
+    alter: 'sensor.haier_04c9dea550b2_vtroomtemperature',
+    doors: ['binary_sensor.haier_04c9dea550b2_refrigeratordoorstatus',
+      'binary_sensor.haier_04c9dea550b2_refrigerator2doorstatus',
+      'binary_sensor.haier_04c9dea550b2_freezerdoorstatus',
+      'binary_sensor.haier_04c9dea550b2_vtroomdoorstatus'] },
+];
+
+/* 灯的真正开关在墙上的继电器：灯具断电时米家只会沉默，云端状态会一直停在「开」。
+   这里把每路灯绑定到它所在回路的开关按键，只有开关按键和灯状态都为开，才算亮。 */
+const LIGHT_GATES = [
+  [/儿童房\s*窗帘灯带/, 'switch.linp_e5dbw4_9958_second_switch_service'],
+  [/儿童房\s*进[门厅]?灯/, 'switch.linp_e5dbw4_9958_fourth_switch_service'],
+  [/儿童房\s*灯带/, 'switch.linp_e5dbw4_9958_first_switch_service'],
+  [/儿童房\s*筒灯/, 'switch.linp_e5dbw4_9958_third_switch_service'],
+  [/洗衣区/, 'switch.linp_e5dbw4_9066_first_switch_service'],
+  [/洗菜区|厨房\s*筒灯/, 'switch.linp_e5dbw4_9066_second_switch_service'],
+  [/客厅窗帘灯带|阳台\s*窗帘灯带/, 'switch.linp_e5dbw4_410f_second_switch_service'],
+  [/客厅\s*灯带/, 'switch.linp_e5dbw4_7158_third_switch_service'],
+  [/客厅\s*射灯/, 'switch.linp_e5dbw4_7158_second_switch_service'],
+  [/客厅\s*吊灯/, 'switch.linp_e5dbw4_7158_first_switch_service'],
+  [/风扇灯/, 'switch.linp_e5dbw4_9999_third_switch_service'],
+  [/父母间\s*灯带/, 'switch.linp_e5dbw4_3e56_first_switch_service'],
+  [/父母间\s*吸顶灯/, 'switch.linp_e5dbw4_423a_first_switch_service'],
+  [/走廊\s*筒灯/, 'switch.linp_e5dbw4_e07a_second_switch_service'],
+  [/洗手盆射灯/, 'switch.seomsh_sw3a01_44d5_left_switch_service'],
+  [/主卧\s*窗帘灯带/, 'switch.linp_e5dbw4_905b_fourth_switch_service'],
+  [/主卧\s*吸顶灯/, 'switch.linp_e5dbw4_905b_first_switch_service'],
+  [/主卧\s*灯带/, 'switch.linp_e5dbw4_905b_second_switch_service'],
+  [/主卧\s*筒灯/, 'switch.linp_e5dbw4_905b_third_switch_service'],
+  [/书房\s*灯带/, 'switch.linp_e5dbw4_aa75_first_switch_service'],
+  [/书桌\s*筒灯/, 'switch.linp_e5dbw4_aa75_second_switch_service'],
+  [/书房\s*筒灯/, 'switch.linp_e5dbw4_aa75_third_switch_service'],
 ];
 
 /* 油烟机自带照明不算「灯」，不参与灯光统计与灯具列表 */
@@ -108,6 +140,9 @@ const CSS = `
 .dev.on ha-icon{color:#ffc06a;}
 .dev.on{border-color:rgba(255,176,80,.28);background:linear-gradient(168deg,rgba(255,176,80,.13),rgba(16,14,10,.92));}
 .dev.empty{border-style:dashed;border-color:rgba(255,255,255,.12);opacity:.62;cursor:default;}
+.dev.warn{border-color:rgba(255,120,60,.5);background:linear-gradient(168deg,rgba(255,110,50,.16),rgba(20,12,8,.94));}
+.dev.warn ha-icon{color:#ff9a5a;}
+.dev .dw{color:#ff9a5a;font-weight:700;}
 .power{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
 .pw{padding:11px 13px;cursor:pointer;transition:.2s;}
 .pw:hover{transform:translateY(-2px);border-color:rgba(90,150,255,.36);}
@@ -276,7 +311,42 @@ class Xiaoboard extends HTMLElement {
     return null;
   }
 
-  _on(ids) { return ids.filter((id) => (this._hass.states[id] || {}).state === 'on'); }
+  /* 灯的回路继电器：找不到就返回 null，按灯具自身状态判断 */
+  _chanFor(id) {
+    const st = this._hass.states[id];
+    if (!st) return null;
+    const ent = (this._hass.entities || {})[id] || {};
+    const dev = (this._hass.devices || {})[ent.device_id] || {};
+    const nm = [st.attributes && st.attributes.friendly_name, ent.original_name, ent.name,
+      dev.name, dev.name_by_user].filter(Boolean).join(' ');
+    for (const [re, ch] of LIGHT_GATES) {
+      if (re.test(nm)) return this._hass.states[ch] ? ch : null;
+    }
+    return null;
+  }
+
+  /* 有效状态：墙上的继电器没合闸，灯就一定不亮，不管云端还记不记着「开」 */
+  _effOn(id) {
+    const st = this._hass.states[id];
+    if (!st || st.state !== 'on') return false;
+    const ch = this._chanFor(id);
+    if (!ch) return true;
+    return this._hass.states[ch].state === 'on';
+  }
+
+  _on(ids) { return ids.filter((id) => this._effOn(id)); }
+
+  /* 开/关灯时连墙上的继电器一起动，否则灯亮了也没电 */
+  _switchLight(ids, on) {
+    const svc = on ? 'turn_on' : 'turn_off';
+    const chans = new Set();
+    for (const id of ids) {
+      const ch = this._chanFor(id);
+      if (ch) chans.add(ch);
+      this._hass.callService('light', svc, { entity_id: id });
+    }
+    for (const ch of chans) this._hass.callService('switch', svc, { entity_id: ch });
+  }
 
   _sgBase() {
     const h = this._hass;
@@ -323,8 +393,17 @@ class Xiaoboard extends HTMLElement {
     for (const k of Object.keys(lights)) {
       for (const id of lights[k]) {
         const st = this._hass.states[id];
-        s += id + st.state + ((st.attributes && st.attributes.brightness) || 0);
+        s += id + st.state + ((st.attributes && st.attributes.brightness) || 0) + (this._chanFor(id) ? '*' : '');
+        const ch = this._chanFor(id);
+        if (ch) s += this._hass.states[ch].state;
       }
+    }
+    for (const ch of Object.keys(this._hass.states || {})) {
+      if (/^switch\.(linp|seomsh)_/.test(ch) && this._hass.states[ch].state === 'on') s += ch + '1';
+    }
+    for (const id of Object.keys(this._hass.states)) {
+      if (!/haier/i.test(id)) continue;
+      s += id + this._hass.states[id].state;
     }
     for (const slot of DEVICE_SLOTS) {
       const id = this._findEntity(slot);
@@ -407,15 +486,18 @@ class Xiaoboard extends HTMLElement {
       if (!b) return;
       const lights = this._areaLights();
       const ids = this._room === '__all__' ? Object.values(lights).flat() : (lights[this._room] || []);
-      const svc = b.dataset.act === 'allon' ? 'turn_on' : 'turn_off';
-      for (const id of ids) this._hass.callService('light', svc, { entity_id: id });
+      const svc = b.dataset.act === 'allon';
+      this._switchLight(ids, svc);
     });
     root.querySelector('.list').addEventListener('click', (e) => {
       const sw = e.target.closest('.sw');
       if (!sw) return;
       const id = sw.dataset.id;
-      const on = (this._hass.states[id] || {}).state === 'on';
+      const on = this._effOn(id);
+      const ch = this._chanFor(id);
+      if (ch) this._hass.callService('switch', on ? 'turn_off' : 'turn_on', { entity_id: ch });
       this._hass.callService('light', on ? 'turn_off' : 'turn_on', { entity_id: id });
+      setTimeout(() => { this._sig = ''; this._paint(); }, 700);
     });
     root.querySelector('.list').addEventListener('input', (e) => {
       const r = e.target.closest('input[type=range]');
@@ -478,8 +560,8 @@ class Xiaoboard extends HTMLElement {
     if (key === 'lights') {
       const ids = Object.values(this._areaLights()).flat();
       const on = this._on(ids);
-      const svc = on.length >= ids.length ? 'turn_off' : 'turn_on';
-      for (const id of ids) h.callService('light', svc, { entity_id: id });
+      const svc = on.length >= ids.length ? false : true;
+      this._switchLight(ids, svc);
     } else if (key === 'ac') {
       const ids = Object.keys(h.states).filter((id) => id.startsWith('climate.'));
       const anyOn = ids.some((id) => h.states[id].state !== 'off');
@@ -588,15 +670,24 @@ class Xiaoboard extends HTMLElement {
       }
       const on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
       let txt = st.state;
+      let warn = false;
       if (slot.key === 'vacuum') txt = vacTxt;
       else if (slot.key === 'fridge') {
         const fr = this._hass.states[slot.extra];
-        txt = '冷藏 ' + (st.state || '--') + '°C · 冷冻 ' + (fr ? fr.state : '--') + '°C';
+        const al = slot.alter ? this._hass.states[slot.alter] : null;
+        const doors = (slot.doors || []).filter((d) => {
+          const ds = this._hass.states[d];
+          return ds && ds.state === 'on';
+        });
+        warn = doors.length > 0;
+        txt = '冷藏 ' + (st.state || '--') + '° · 冷冻 ' + (fr ? fr.state : '--') + '°'
+          + (al ? ' · 变温 ' + al.state + '°' : '');
+        if (warn) txt = '<b class="dw">门未关</b> · ' + txt;
       }
       else if (id.startsWith('climate')) txt = st.state === 'off' ? '关闭' : (st.attributes.temperature ? st.attributes.temperature + '°C · ' + st.state : st.state);
       else if (st.attributes && st.attributes.percentage != null) txt = st.attributes.percentage + '%';
       const nmAttrs = st.attributes || {};
-      return `<div class="dev card${on ? ' on' : ''}" data-id="${id}" data-k="${slot.key}">
+      return `<div class="dev card${on ? ' on' : ''}${warn ? ' warn' : ''}" data-id="${id}" data-k="${slot.key}">
         <ha-icon icon="${slot.icon}"></ha-icon>
         <div class="dn" title="${nmAttrs.friendly_name || slot.name}">${slot.name}</div>
         <div class="ds">${txt}</div></div>`;
@@ -708,7 +799,7 @@ class Xiaoboard extends HTMLElement {
       }
       list.innerHTML = rows.map((id) => {
         const st = this._hass.states[id] || { attributes: {} };
-        const on = st.state === 'on';
+        const on = this._effOn(id);
         const nm = (st.attributes && st.attributes.friendly_name) || id;
         const pct = st.attributes && st.attributes.brightness ? Math.round((st.attributes.brightness / 255) * 100) : 0;
         const rn = areaOf[id] || '';
