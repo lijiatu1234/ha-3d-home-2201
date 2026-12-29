@@ -62,8 +62,104 @@ Ns 10
 illum 2
 d 1.0
 
+newmtl wood_liv
+Kd 0.800 0.650 0.480
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl wood_din
+Kd 0.740 0.590 0.430
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl wood_bed
+Kd 0.710 0.550 0.400
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl wood_kid
+Kd 0.780 0.640 0.480
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl wood_study
+Kd 0.690 0.540 0.390
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl wood_guest
+Kd 0.730 0.570 0.420
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl wood_tat
+Kd 0.670 0.520 0.380
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl wood_hall
+Kd 0.820 0.680 0.520
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl tile_k
+Kd 0.870 0.870 0.840
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl bath_m
+Kd 0.720 0.780 0.820
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl bath_g
+Kd 0.770 0.830 0.860
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
+newmtl sofa
+Kd 0.500 0.560 0.630
+Ka 0.2 0.2 0.2
+Ks 0.05 0.05 0.05
+Ns 10
+illum 2
+d 1.0
+
 newmtl wall
-Kd 0.950 0.940 0.920
+Kd 0.960 0.950 0.930
 Ka 0.2 0.2 0.2
 Ks 0.05 0.05 0.05
 Ns 10
