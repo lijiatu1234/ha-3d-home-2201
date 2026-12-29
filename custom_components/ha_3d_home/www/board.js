@@ -1,91 +1,160 @@
-/* 智能看板 xiaoboard — 仿「我的全屋 3D 智能看板」风格的 HA 自定义卡片 */
+/* 智能看板 xiaoboard-card — 暗黑科技风「智能家居控制中心」
+   左/上：问候 + 大时钟 + 快捷场景 + 常用设备（含未接入占位）+ 空间卡
+   右：当前空间详情（温湿度、灯光列表、亮度滑条、全部灯亮 / 全屋关灯） */
 const AREA_ICON = {
   客厅: 'mdi:sofa', 厨房: 'mdi:stove', 餐厅: 'mdi:table-furniture', 儿童房: 'mdi:teddy-bear',
   主卧: 'mdi:bed-king', 书房: 'mdi:bookshelf', 父母间: 'mdi:bed', 走廊: 'mdi:door-open',
   阳台: 'mdi:balcony', 公卫: 'mdi:shower', 电梯厅: 'mdi:elevator', 玄关: 'mdi:door',
 };
+const AREA_COLOR = {
+  客厅: '#5b9dff', 餐厅: '#f2b34b', 厨房: '#57c98b', 主卧: '#8f7bff', 儿童房: '#ff8fb1',
+  书房: '#59c8d6', 父母间: '#c9a26b', 走廊: '#8fa2c0', 公卫: '#7fb2ff', 阳台: '#6bd08a',
+  电梯厅: '#93a4bd',
+};
 const ROOM_ORDER = ['客厅', '餐厅', '厨房', '主卧', '儿童房', '书房', '父母间', '走廊', '公卫', '阳台', '电梯厅'];
+
+/* 常用设备：能用实体就绑实体，绑不到就留「待接入」占位 */
+const DEVICE_SLOTS = [
+  { key: 'vacuum', name: '扫地机器人', icon: 'mdi:robot-vacuum', ent: 'vacuum.roborock_ca86_2mv3_robot_cleaner', dom: 'vacuum' },
+  { key: 'dish', name: '洗碗机', icon: 'mdi:dishwasher', match: /洗碗/i },
+  { key: 'washer', name: '洗衣机', icon: 'mdi:washing-machine', match: /洗衣机|洗衣机房|洗衣设备/ },
+  { key: 'dryer', name: '烘干机', icon: 'mdi:tumble-dryer', match: /烘干/ },
+  { key: 'purifier', name: '空气净化器', icon: 'mdi:air-purifier', ent: 'fan.xiaomi_mp5_be04_air_purifier' },
+  { key: 'hood', name: '油烟机', icon: 'mdi:range-hood', ent: 'fan.xiaomi_jws3p_0e59_hood' },
+  { key: 'ac_living', name: '客厅空调', icon: 'mdi:air-conditioner', ent: 'climate.ke_ting_ke_ting_kong_diao_wen_kong_qi' },
+  { key: 'water', name: '净水器', icon: 'mdi:water-percent', match: /净水/ },
+];
 
 const CSS = `
 :host{display:block;height:100%;}
 *{box-sizing:border-box;}
 .board{
-  height:100%;min-height:620px;display:flex;flex-direction:column;gap:14px;padding:18px;
-  border-radius:22px;color:#dbe7fb;
-  background:radial-gradient(120% 120% at 12% 0%,#16314f 0%,#0d1a2b 45%,#0a1420 100%);
+  height:100%;min-height:640px;display:flex;flex-direction:column;gap:11px;padding:16px;
+  border-radius:20px;color:#d7e0ee;position:relative;overflow:hidden;
+  background:
+    radial-gradient(90% 70% at 8% -10%,rgba(52,110,220,.20),transparent 62%),
+    radial-gradient(70% 60% at 98% 8%,rgba(120,80,220,.14),transparent 60%),
+    linear-gradient(160deg,#0b0f16 0%,#070a0f 55%,#05070b 100%);
   font-family:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-  overflow:hidden;position:relative;
 }
-.board::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(60% 50% at 80% 100%,rgba(66,140,255,.16),transparent 70%);}
-.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;z-index:1;}
-.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px;letter-spacing:.5px;}
-.dot{width:9px;height:9px;border-radius:50%;background:#4ad991;box-shadow:0 0 10px #4ad991;}
-.brand em{font-style:normal;font-size:11px;color:#7fa6d8;padding:2px 8px;border-radius:8px;border:1px solid rgba(120,170,255,.25);}
-.rooms{display:flex;gap:6px;flex:1;overflow:auto;padding-bottom:2px;}
-.chip{flex:0 0 auto;padding:6px 13px;border-radius:11px;font-size:12.5px;color:#9fb9dc;cursor:pointer;
-  border:1px solid rgba(120,170,255,.14);background:rgba(255,255,255,.03);transition:.18s;}
-.chip:hover{background:rgba(80,150,255,.14);color:#dbe9ff;}
-.chip.on{background:linear-gradient(135deg,#2f7bff,#56b6ff);color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(47,123,255,.35);}
-.stats{display:flex;gap:16px;font-size:12px;color:#8fadd4;align-items:center;}
-.stats b{color:#eaf3ff;font-weight:600;}
-.clock{font-size:15px;font-weight:600;color:#eaf3ff;letter-spacing:.5px;}
-.body{display:flex;gap:14px;flex:1;min-height:0;z-index:1;}
-.left{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;
-  align-content:start;overflow:auto;padding-right:2px;}
-.rcard{border-radius:15px;padding:12px 13px;cursor:pointer;position:relative;overflow:hidden;
-  background:linear-gradient(150deg,rgba(80,150,255,.12),rgba(255,255,255,.03));
-  border:1px solid rgba(120,170,255,.16);transition:.2s;}
-.rcard:hover{transform:translateY(-2px);border-color:rgba(120,170,255,.42);}
-.rcard.sel{border-color:#4f92ff;box-shadow:0 0 0 1px #4f92ff inset,0 10px 24px rgba(47,123,255,.25);}
-.rcard .hd{display:flex;align-items:center;gap:7px;}
-.rcard .hd ha-icon{--mdc-icon-size:16px;color:#8fb6ee;}
-.rcard.lit .hd ha-icon{color:#ffc06a;}
-.rcard .n{font-size:13.5px;font-weight:600;color:#eaf3ff;}
-.rcard .m{font-size:11px;color:#7fa6d8;margin-top:6px;line-height:1.6;}
-.tag{flex:0 0 auto;font-size:10px;padding:1px 6px;border-radius:6px;color:#9dc0ee;
-  background:rgba(120,170,255,.14);}
-.rcard .glow{position:absolute;right:-14px;top:-14px;width:52px;height:52px;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,196,120,.5),transparent 70%);opacity:0;transition:.25s;}
-.rcard.lit .glow{opacity:1;}
-.rcard.lit{background:linear-gradient(150deg,rgba(255,178,92,.16),rgba(255,255,255,.03));}
-.right{width:378px;flex:0 0 378px;display:flex;flex-direction:column;gap:11px;
-  background:rgba(10,22,38,.62);border:1px solid rgba(120,170,255,.16);border-radius:16px;padding:14px;overflow:hidden;}
+.board::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+  background-size:34px 34px;}
+.card{background:linear-gradient(168deg,rgba(24,30,42,.92),rgba(13,17,24,.92));
+  border:1px solid rgba(255,255,255,.07);border-radius:15px;
+  box-shadow:0 10px 26px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.04);}
+
+/* ---------- 顶部 ---------- */
+.head{display:flex;align-items:center;gap:16px;z-index:1;flex-wrap:wrap;}
+.greet{min-width:0;}
+.greet .g1{font-size:17px;font-weight:650;color:#eef4ff;letter-spacing:.4px;}
+.greet .g2{font-size:11.5px;color:#7286a2;margin-top:3px;}
+.clock{margin-left:auto;display:flex;align-items:baseline;gap:2px;}
+.clock b{font-size:36px;font-weight:700;letter-spacing:2px;color:#f2f7ff;font-variant-numeric:tabular-nums;
+  text-shadow:0 0 22px rgba(96,160,255,.42);}
+.clock i{font-style:normal;font-size:19px;color:#6ea8ff;font-variant-numeric:tabular-nums;}
+.hstats{display:flex;gap:8px;align-items:center;}
+.hstat{display:flex;flex-direction:column;gap:2px;align-items:flex-end;padding:5px 10px;border-radius:10px;
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);}
+.hstat em{font-style:normal;font-size:10px;color:#7286a2;}
+.hstat b{font-size:13.5px;color:#e9f2ff;font-weight:650;}
+.live{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:#5fd39a;}
+.live s{width:6px;height:6px;border-radius:50%;background:#4ad991;box-shadow:0 0 8px #4ad991;}
+
+/* ---------- 主体 ---------- */
+.body{flex:1;display:flex;gap:11px;min-height:0;z-index:1;}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;gap:11px;overflow:auto;padding-right:2px;}
+.rtitle{display:flex;align-items:center;gap:7px;font-size:12px;color:#8fa3bf;letter-spacing:.6px;padding:0 2px;}
+.rtitle s{width:14px;height:2px;border-radius:2px;background:#4c8dff;display:inline-block;}
+
+/* 快捷场景 */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;}
+.tile{padding:11px 10px;cursor:pointer;transition:.18s;display:flex;flex-direction:column;gap:7px;align-items:flex-start;}
+.tile:hover{transform:translateY(-2px);border-color:rgba(90,150,255,.4);}
+.tile ha-icon{--mdc-icon-size:19px;color:#8fb8ff;}
+.tile.on ha-icon{color:#ffc06a;}
+.tile .tt{font-size:11.5px;color:#c7d6e9;}
+.tile .tv{font-size:15px;font-weight:650;color:#f0f6ff;}
+.tile .tv small{font-size:10.5px;color:#7286a2;font-weight:400;}
+.tile.on{background:linear-gradient(168deg,rgba(255,176,80,.16),rgba(20,16,10,.9));border-color:rgba(255,176,80,.32);}
+
+/* 常用设备 */
+.devs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;}
+.dev{padding:10px 9px;display:flex;flex-direction:column;gap:6px;cursor:pointer;position:relative;transition:.18s;min-height:76px;}
+.dev:hover{transform:translateY(-2px);border-color:rgba(90,150,255,.36);}
+.dev ha-icon{--mdc-icon-size:20px;color:#9db4d4;}
+.dev .dn{font-size:11.5px;color:#c7d6e9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dev .ds{font-size:10.5px;color:#6f829c;}
+.dev.on ha-icon{color:#ffc06a;}
+.dev.on{border-color:rgba(255,176,80,.28);background:linear-gradient(168deg,rgba(255,176,80,.13),rgba(16,14,10,.92));}
+.dev.empty{border-style:dashed;border-color:rgba(255,255,255,.12);opacity:.62;cursor:default;}
+.dev.empty::after{content:"待接入";position:absolute;top:8px;right:8px;font-size:9.5px;color:#7d8ea6;
+  padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.06);}
+
+/* 空间卡 */
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px;}
+.room{padding:10px 11px;cursor:pointer;position:relative;overflow:hidden;transition:.18s;min-height:70px;}
+.room:hover{transform:translateY(-2px);}
+.room .rh{display:flex;align-items:center;gap:6px;}
+.room ha-icon{--mdc-icon-size:15px;color:#9db4d4;}
+.room .rn{font-size:12.5px;font-weight:600;color:#e6effc;}
+.room .rm{margin-top:6px;font-size:10.5px;color:#7b8ea8;line-height:1.55;}
+.room .bar{margin-top:7px;height:3px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;}
+.room .bar i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#3f7dff,#7fb6ff);}
+.room.lit{border-color:rgba(255,176,80,.3);}
+.room.lit .bar i{background:linear-gradient(90deg,#ffa63d,#ffd28a);}
+.room.sel{border-color:#5b9dff;box-shadow:0 0 0 1px rgba(91,157,255,.65) inset,0 8px 22px rgba(40,90,200,.28);}
+.room .glow{position:absolute;right:-16px;top:-16px;width:54px;height:54px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,196,120,.55),transparent 70%);opacity:0;transition:.25s;}
+.room.lit .glow{opacity:1;}
+
+/* ---------- 右侧当前空间 ---------- */
+.right{width:360px;flex:0 0 360px;display:flex;flex-direction:column;gap:10px;padding:13px;overflow:hidden;}
 .rhead{display:flex;align-items:baseline;justify-content:space-between;}
-.rhead h3{margin:0;font-size:16px;color:#f2f7ff;}
-.rhead span{font-size:11.5px;color:#7fa6d8;}
-.metrics{display:flex;gap:8px;}
-.metric{flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(120,170,255,.12);
+.rhead h3{margin:0;font-size:15.5px;color:#f2f7ff;font-weight:650;}
+.rhead span{font-size:11px;color:#7286a2;}
+.metrics{display:flex;gap:7px;}
+.metric{flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);
   border-radius:11px;padding:8px 9px;}
-.metric i{display:block;font-style:normal;font-size:10.5px;color:#7fa6d8;}
-.metric b{font-size:15px;font-weight:600;color:#fff;}
+.metric i{display:block;font-style:normal;font-size:10px;color:#7286a2;}
+.metric b{font-size:15px;font-weight:650;color:#f0f6ff;}
 .tabs{display:flex;gap:6px;}
-.tab{font-size:12px;padding:5px 11px;border-radius:9px;cursor:pointer;color:#8fadd4;
-  border:1px solid rgba(120,170,255,.14);background:rgba(255,255,255,.03);}
-.tab.on{background:rgba(80,150,255,.22);color:#dbeaff;border-color:rgba(120,170,255,.45);}
-.list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px;}
-.lrow{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:11px;
-  background:rgba(255,255,255,.035);border:1px solid transparent;}
-.lrow.on{background:rgba(255,175,80,.13);border-color:rgba(255,175,80,.28);}
-.lrow .nm{flex:1;font-size:12.5px;color:#cfe0f7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tab{font-size:11.5px;padding:5px 11px;border-radius:9px;cursor:pointer;color:#8fa3bf;
+  border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);}
+.tab.on{background:rgba(76,141,255,.2);color:#dbeaff;border-color:rgba(91,157,255,.5);}
+.list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px;}
+.lrow{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:10px;
+  background:rgba(255,255,255,.032);border:1px solid transparent;}
+.lrow.on{background:rgba(255,175,80,.12);border-color:rgba(255,175,80,.24);}
+.lrow .nm{flex:1;min-width:0;font-size:12px;color:#c7d6e9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .lrow.on .nm{color:#ffe6c4;}
-.sw{width:38px;height:21px;border-radius:11px;background:rgba(255,255,255,.14);position:relative;cursor:pointer;
+.sw{width:34px;height:19px;border-radius:10px;background:rgba(255,255,255,.14);position:relative;cursor:pointer;
   transition:.2s;flex:0 0 auto;}
-.sw::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
   background:#c9d8ec;transition:.2s;}
 .sw.on{background:linear-gradient(135deg,#ffb14d,#ffd08a);}
-.sw.on::after{left:19px;background:#fff;}
-.slide{display:flex;align-items:center;gap:5px;flex:0 0 128px;min-width:128px;overflow:hidden;}
-.slide em{flex:0 0 38px;font-style:normal;font-size:10.5px;color:#ffc06a;text-align:right;white-space:nowrap;}
-.slide input{width:84px;min-width:84px;max-width:84px;height:3px;-webkit-appearance:none;appearance:none;border-radius:3px;background:rgba(255,255,255,.18);flex:0 0 84px;}
+.sw.on::after{left:17px;background:#fff;}
+.slide{display:flex;align-items:center;gap:5px;flex:0 0 122px;min-width:122px;overflow:hidden;}
+.slide em{flex:0 0 36px;font-style:normal;font-size:10px;color:#ffc06a;text-align:right;white-space:nowrap;}
+.slide input{width:80px;min-width:80px;max-width:80px;height:3px;-webkit-appearance:none;appearance:none;
+  border-radius:3px;background:rgba(255,255,255,.18);flex:0 0 80px;}
 .slide input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;
   background:#ffc06a;box-shadow:0 0 8px rgba(255,192,106,.6);cursor:pointer;}
+.tag{flex:0 0 auto;font-size:9.5px;padding:1px 5px;border-radius:5px;color:#9dc0ee;background:rgba(120,170,255,.14);}
 .foot{display:flex;gap:8px;}
-.btn{flex:1;padding:9px;border-radius:11px;font-size:12.5px;cursor:pointer;text-align:center;
-  border:1px solid rgba(120,170,255,.2);background:rgba(80,150,255,.10);color:#cfe4ff;transition:.18s;}
-.btn:hover{background:rgba(80,150,255,.22);}
-.btn.warm{background:linear-gradient(135deg,rgba(255,171,77,.24),rgba(255,140,60,.16));border-color:rgba(255,171,77,.4);color:#ffe4c1;}
+.btn{flex:1;padding:9px;border-radius:10px;font-size:12px;cursor:pointer;text-align:center;
+  border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.10);color:#cfe4ff;transition:.18s;}
+.btn:hover{background:rgba(76,141,255,.22);}
+.btn.warm{background:linear-gradient(135deg,rgba(255,171,77,.24),rgba(255,140,60,.14));
+  border-color:rgba(255,171,77,.38);color:#ffe4c1;}
 .empty{font-size:12px;color:#6b88ad;text-align:center;padding:18px 0;}
+
+@media (max-width:980px){
+  .body{flex-direction:column;}
+  .right{width:auto;flex:0 0 auto;max-height:none;}
+  .tiles{grid-template-columns:repeat(4,1fr);}
+  .devs{grid-template-columns:repeat(4,minmax(0,1fr));}
+}
 `;
 
 class Xiaoboard extends HTMLElement {
@@ -95,28 +164,27 @@ class Xiaoboard extends HTMLElement {
     this._room = '__all__';
     this._tab = 'light';
     this._sig = '';
-    this._dragging = false;
-    this._timer = null;
+    this._built = false;
+    this._tick = null;
   }
 
   setConfig(config) {
     this._config = config || {};
     this._title = this._config.title || '我的家';
+    this._built = false;
+    if (this._hass) { this._build(); this._sig = ''; this._paint(); }
   }
 
   set hass(hass) {
     this._hass = hass;
     if (!this._built) this._build();
     const sig = this._signature();
-    if (sig !== this._sig) {
-      this._sig = sig;
-      this._paint();
-    }
+    if (sig !== this._sig) { this._sig = sig; this._paint(); }
   }
 
-  getCardSize() { return 12; }
+  getCardSize() { return 14; }
 
-  /* ---------- 数据 ---------- */
+  /* ---------------- 数据层 ---------------- */
   _areaLights() {
     const h = this._hass;
     if (!h || !h.entities) return {};
@@ -127,7 +195,6 @@ class Xiaoboard extends HTMLElement {
       const st = h.states[ent.entity_id];
       if (!st || st.state === 'unavailable' || st.state === 'unknown') continue;
       const nm0 = (st.attributes && st.attributes.friendly_name) || '';
-      // 过滤掉没有中文名的“设备占位灯”和各类指示灯（Xiaomi_69xxx、rp03_minet…、xx 指示灯）
       if (!/[\u4e00-\u9fa5]/.test(nm0)) continue;
       if (/指示灯|indicator|_/.test(nm0)) continue;
       const area = ent.area_id || (devs[ent.device_id] && devs[ent.device_id].area_id) || '_none';
@@ -165,19 +232,35 @@ class Xiaoboard extends HTMLElement {
       if (!ent) continue;
       const area = ent.area_id || (devs[ent.device_id] && devs[ent.device_id].area_id);
       if (area !== areaId) continue;
-      if (deviceClass === 'temperature') {
-        const v = parseFloat(st.state);
-        if (isNaN(v) || v < 2 || v > 38) continue;
-      } else if (deviceClass === 'humidity') {
-        const v = parseFloat(st.state);
-        if (isNaN(v) || v < 5 || v > 100) continue;
-      }
+      const v = parseFloat(st.state);
+      if (deviceClass === 'temperature' && (isNaN(v) || v < 2 || v > 38)) continue;
+      if (deviceClass === 'humidity' && (isNaN(v) || v < 5 || v > 100)) continue;
       return st;
     }
     return null;
   }
 
   _on(ids) { return ids.filter((id) => (this._hass.states[id] || {}).state === 'on'); }
+
+  _findEntity(slot) {
+    const h = this._hass;
+    if (!h) return null;
+    if (slot.ent && h.states[slot.ent]) return slot.ent;
+    if (!slot.match) return null;
+    const devs = h.devices || {};
+    const ents = h.entities || {};
+    for (const id of Object.keys(h.states)) {
+      const dom = id.split('.')[0];
+      if (!['switch', 'sensor', 'fan', 'binary_sensor', 'button'].includes(dom)) continue;
+      const ent = ents[id] || {};
+      const dev = devs[ent.device_id] || {};
+      const hay = [id, ent.original_name, ent.name, dev.name, dev.name_by_user].filter(Boolean).join(' ');
+      if (!slot.match.test(hay)) continue;
+      if (dom === 'sensor' || dom === 'binary_sensor' || dom === 'button') continue;
+      return id;
+    }
+    return null;
+  }
 
   _signature() {
     if (!this._hass) return '';
@@ -189,28 +272,37 @@ class Xiaoboard extends HTMLElement {
         s += id + st.state + ((st.attributes && st.attributes.brightness) || 0);
       }
     }
-    const t = this._sen(this._room === '__all__' ? 'ke_ting' : this._room, 'temperature');
-    if (t) s += t.state;
+    for (const slot of DEVICE_SLOTS) {
+      const id = this._findEntity(slot);
+      const st = id ? this._hass.states[id] : null;
+      s += slot.key + (st ? st.state : 'none');
+    }
     return s;
   }
 
-  /* ---------- 渲染 ---------- */
+  /* ---------------- 结构 ---------------- */
   _build() {
     const root = this.shadowRoot;
     root.innerHTML = `<style>${CSS}</style>
       <div class="board">
-        <div class="top">
-          <div class="brand"><span class="dot"></span><span>${this._title}</span><em>实时 · 在线</em></div>
-          <div class="rooms"></div>
-          <div class="stats">
-            <div>灯光 <b class="s-lights">-</b></div>
-            <div>设备 <b class="s-devs">-</b></div>
-            <div class="clock">--:--</div>
+        <div class="head">
+          <div class="greet"><div class="g1"></div><div class="g2"></div></div>
+          <div class="clock"><b>--:--</b><i>:--</i></div>
+          <div class="hstats">
+            <div class="hstat"><em>灯光</em><b class="s-lights">-</b></div>
+            <div class="hstat"><em>设备</em><b class="s-devs">-</b></div>
+            <div class="hstat"><em>状态</em><b class="live"><s></s>在线</b></div>
           </div>
         </div>
         <div class="body">
-          <div class="left"></div>
-          <div class="right">
+          <div class="main">
+            <div class="tiles"></div>
+            <div class="rtitle"><s></s>常用设备</div>
+            <div class="devs"></div>
+            <div class="rtitle"><s></s>空间</div>
+            <div class="rooms"></div>
+          </div>
+          <div class="right card">
             <div class="rhead"><h3 class="r-name">全屋</h3><span class="r-sub">灯光总览</span></div>
             <div class="metrics"></div>
             <div class="tabs">
@@ -229,14 +321,7 @@ class Xiaoboard extends HTMLElement {
     this._built = true;
 
     root.querySelector('.rooms').addEventListener('click', (e) => {
-      const c = e.target.closest('.chip');
-      if (!c) return;
-      this._room = c.dataset.id;
-      this._sig = '';
-      this._paint();
-    });
-    root.querySelector('.left').addEventListener('click', (e) => {
-      const c = e.target.closest('.rcard');
+      const c = e.target.closest('.room');
       if (!c) return;
       this._room = c.dataset.id;
       this._sig = '';
@@ -253,9 +338,7 @@ class Xiaoboard extends HTMLElement {
       const b = e.target.closest('.btn');
       if (!b) return;
       const lights = this._areaLights();
-      const ids = this._room === '__all__'
-        ? Object.values(lights).flat()
-        : (lights[this._room] || []);
+      const ids = this._room === '__all__' ? Object.values(lights).flat() : (lights[this._room] || []);
       const svc = b.dataset.act === 'allon' ? 'turn_on' : 'turn_off';
       for (const id of ids) this._hass.callService('light', svc, { entity_id: id });
     });
@@ -269,20 +352,88 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.list').addEventListener('input', (e) => {
       const r = e.target.closest('input[type=range]');
       if (!r) return;
-      this._dragging = true;
-      const pct = Number(r.value);
       const label = r.parentElement.querySelector('em');
-      if (label) label.textContent = pct + '%';
+      if (label) label.textContent = Number(r.value) + '%';
     });
     root.querySelector('.list').addEventListener('change', (e) => {
       const r = e.target.closest('input[type=range]');
       if (!r) return;
-      const pct = Number(r.value);
-      this._hass.callService('light', 'turn_on', {
-        entity_id: r.dataset.id, brightness_pct: pct,
-      });
-      setTimeout(() => { this._dragging = false; this._sig = ''; this._paint(); }, 700);
+      this._hass.callService('light', 'turn_on', { entity_id: r.dataset.id, brightness_pct: Number(r.value) });
+      setTimeout(() => { this._sig = ''; this._paint(); }, 700);
     });
+    root.querySelector('.devs').addEventListener('click', (e) => {
+      const d = e.target.closest('.dev');
+      if (!d || d.classList.contains('empty')) return;
+      this._toggleDevice(d.dataset.id);
+    });
+    root.querySelector('.tiles').addEventListener('click', (e) => {
+      const t = e.target.closest('.tile');
+      if (!t) return;
+      this._runTile(t.dataset.key);
+    });
+
+    if (!this._tick) {
+      this._tick = setInterval(() => this._paintClock(), 1000);
+      this._paintClock();
+    }
+  }
+
+  _toggleDevice(id) {
+    if (!id || !this._hass.states[id]) return;
+    const dom = id.split('.')[0];
+    const st = this._hass.states[id];
+    if (dom === 'vacuum') {
+      const act = st.state === 'docked' ? 'start' : (st.state === 'cleaning' ? 'return_to_base' : 'start');
+      this._hass.callService('vacuum', act, { entity_id: id });
+    } else if (dom === 'climate') {
+      this._hass.callService('climate', st.state === 'off' ? 'turn_on' : 'turn_off', { entity_id: id });
+    } else if (dom === 'fan' || dom === 'switch' || dom === 'light') {
+      this._hass.callService(dom, st.state === 'on' ? 'turn_off' : 'turn_on', { entity_id: id });
+    }
+  }
+
+  _runTile(key) {
+    const h = this._hass;
+    if (key === 'lights') {
+      const ids = Object.values(this._areaLights()).flat();
+      const on = this._on(ids);
+      const svc = on.length >= ids.length ? 'turn_off' : 'turn_on';
+      for (const id of ids) h.callService('light', svc, { entity_id: id });
+    } else if (key === 'ac') {
+      const ids = Object.keys(h.states).filter((id) => id.startsWith('climate.'));
+      const anyOn = ids.some((id) => h.states[id].state !== 'off');
+      for (const id of ids) h.callService('climate', anyOn ? 'turn_off' : 'turn_on', { entity_id: id });
+    } else if (key === 'covers') {
+      const ids = Object.keys(h.states).filter((id) => id.startsWith('cover.'));
+      const anyOpen = ids.some((id) => h.states[id].state === 'open');
+      for (const id of ids) h.callService('cover', anyOpen ? 'close_cover' : 'open_cover', { entity_id: id });
+    } else if (key === 'vacuum') {
+      const id = 'vacuum.roborock_ca86_2mv3_robot_cleaner';
+      if (!h.states[id]) return;
+      const st = h.states[id].state;
+      h.callService('vacuum', st === 'docked' ? 'start' : 'return_to_base', { entity_id: id });
+    }
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  _paintClock() {
+    if (!this._built) return;
+    const root = this.shadowRoot;
+    const now = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    const b = root.querySelector('.clock b');
+    const i = root.querySelector('.clock i');
+    if (b) b.textContent = p(now.getHours()) + ':' + p(now.getMinutes());
+    if (i) i.textContent = ':' + p(now.getSeconds());
+    const g1 = root.querySelector('.greet .g1');
+    const g2 = root.querySelector('.greet .g2');
+    const hh = now.getHours();
+    const hi = hh < 5 ? '凌晨好' : hh < 11 ? '早上好' : hh < 13 ? '中午好' : hh < 18 ? '下午好' : '晚上好';
+    if (g1) g1.textContent = hi + '，马俊';
+    if (g2) {
+      const wd = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+      g2.textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 星期' + wd;
+    }
   }
 
   _paint() {
@@ -295,36 +446,69 @@ class Xiaoboard extends HTMLElement {
 
     root.querySelector('.s-lights').textContent = `${onIds.length}/${allIds.length}`;
     root.querySelector('.s-devs').textContent = Object.values(this._hass.devices || {}).length;
-    const now = new Date();
-    root.querySelector('.clock').textContent =
-      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    this._paintClock();
 
-    // 房间 chips
-    const rooms = root.querySelector('.rooms');
-    const chips = [`<div class="chip${this._room === '__all__' ? ' on' : ''}" data-id="__all__">全屋</div>`]
-      .concat(areas.map((a) => {
-        const on = this._on(a.lights).length;
-        return `<div class="chip${this._room === a.id ? ' on' : ''}" data-id="${a.id}">${a.name}${on ? ' ' + on : ''}</div>`;
-      }));
-    rooms.innerHTML = chips.join('');
+    /* 快捷场景 */
+    const clim = Object.keys(this._hass.states).filter((id) => id.startsWith('climate.'));
+    const climOn = clim.filter((id) => this._hass.states[id].state !== 'off');
+    const covs = Object.keys(this._hass.states).filter((id) => id.startsWith('cover.'));
+    const covOpen = covs.filter((id) => this._hass.states[id].state === 'open');
+    const vacId = 'vacuum.roborock_ca86_2mv3_robot_cleaner';
+    const vac = this._hass.states[vacId];
+    const vacTxt = vac ? ({ docked: '在充电', charging: '充电中', cleaning: '清扫中', returning: '回充中', idle: '待机', paused: '暂停' }[vac.state] || vac.state) : '--';
+    const tiles = [
+      { key: 'lights', icon: 'mdi:lightbulb-group', tt: '全屋灯光', tv: onIds.length + '<small> / ' + allIds.length + '</small>', on: onIds.length > 0 },
+      { key: 'ac', icon: 'mdi:air-conditioner', tt: '全屋温控', tv: climOn.length + '<small> / ' + clim.length + '</small>', on: climOn.length > 0 },
+      { key: 'covers', icon: 'mdi:curtains', tt: '全屋窗帘', tv: covOpen.length + '<small> / ' + covs.length + '</small>', on: covOpen.length > 0 },
+      { key: 'vacuum', icon: 'mdi:robot-vacuum', tt: '扫地机器人', tv: vacTxt, on: !!(vac && vac.state === 'cleaning') },
+    ];
+    root.querySelector('.tiles').innerHTML = tiles.map((t) => `<div class="tile card${t.on ? ' on' : ''}" data-key="${t.key}">
+      <ha-icon icon="${t.icon}"></ha-icon><div class="tt">${t.tt}</div><div class="tv">${t.tv}</div></div>`).join('');
 
-    // 房间卡片
-    const left = root.querySelector('.left');
-    left.innerHTML = areas.map((a) => {
+    /* 常用设备（含未接入占位） */
+    root.querySelector('.devs').innerHTML = DEVICE_SLOTS.map((slot) => {
+      const id = this._findEntity(slot);
+      const st = id ? this._hass.states[id] : null;
+      if (!st) {
+        return `<div class="dev card empty"><ha-icon icon="${slot.icon}"></ha-icon>
+          <div class="dn">${slot.name}</div><div class="ds">未接入</div></div>`;
+      }
+      const on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
+      let txt = st.state;
+      if (slot.key === 'vacuum') txt = vacTxt;
+      else if (id.startsWith('climate')) txt = st.state === 'off' ? '关闭' : (st.attributes.temperature ? st.attributes.temperature + '°C · ' + st.state : st.state);
+      else if (st.attributes && st.attributes.percentage != null) txt = st.attributes.percentage + '%';
+      const nmAttrs = st.attributes || {};
+      return `<div class="dev card${on ? ' on' : ''}" data-id="${id}">
+        <ha-icon icon="${slot.icon}"></ha-icon>
+        <div class="dn" title="${nmAttrs.friendly_name || slot.name}">${slot.name}</div>
+        <div class="ds">${txt}</div></div>`;
+    }).join('');
+
+    /* 空间卡 */
+    root.querySelector('.rooms').innerHTML = [`<div class="room card${this._room === '__all__' ? ' sel' : ''}" data-id="__all__">
+        <div class="glow"></div>
+        <div class="rh"><ha-icon icon="mdi:home-city-outline"></ha-icon><span class="rn">全屋</span></div>
+        <div class="rm">灯光 ${onIds.length}/${allIds.length} · 设备 ${Object.values(this._hass.devices || {}).length}</div>
+        <div class="bar"><i style="width:${allIds.length ? (onIds.length / allIds.length) * 100 : 0}%"></i></div>
+      </div>`].concat(areas.map((a) => {
       const on = this._on(a.lights).length;
       const t = this._sen(a.id, 'temperature');
       const hum = this._sen(a.id, 'humidity');
       const bits = [`灯光 ${on}/${a.lights.length}`];
       if (t) bits.push(t.state + '°C');
       if (hum) bits.push(Math.round(hum.state) + '%');
-      return `<div class="rcard${on ? ' lit' : ''}${this._room === a.id ? ' sel' : ''}" data-id="${a.id}">
+      const col = AREA_COLOR[a.name] || '#5b9dff';
+      return `<div class="room card${on ? ' lit' : ''}${this._room === a.id ? ' sel' : ''}" data-id="${a.id}" style="border-color:${this._room === a.id ? col : ''}">
         <div class="glow"></div>
-        <div class="hd"><ha-icon icon="${AREA_ICON[a.name] || 'mdi:home-outline'}"></ha-icon><span class="n">${a.name}</span></div>
-        <div class="m">${bits.join(' · ')}</div>
+        <div class="rh"><ha-icon icon="${AREA_ICON[a.name] || 'mdi:home-outline'}" style="color:${col}"></ha-icon>
+          <span class="rn">${a.name}</span></div>
+        <div class="rm">${bits.join(' · ')}</div>
+        <div class="bar"><i style="width:${a.lights.length ? (on / a.lights.length) * 100 : 0};${on ? '' : 'background:#3a465c'}"></i></div>
       </div>`;
-    }).join('') || '<div class="empty">暂无区域数据</div>';
+    })).join('');
 
-    // 右面板
+    /* 右栏 */
     const sel = this._room === '__all__' ? null : areas.find((a) => a.id === this._room);
     root.querySelector('.r-name').textContent = sel ? sel.name : '全屋';
     const scope = sel ? sel.lights : allIds;
@@ -346,20 +530,16 @@ class Xiaoboard extends HTMLElement {
       ['空气', co2 ? co2.state + 'ppm' : (onIds.length ? '优' : '待测')],
     ].map(([k, v]) => `<div class="metric"><i>${k}</i><b>${v}</b></div>`).join('');
 
-    root.querySelectorAll('.tab').forEach((el) => {
-      el.classList.toggle('on', el.dataset.tab === this._tab);
-    });
+    root.querySelectorAll('.tab').forEach((el) => el.classList.toggle('on', el.dataset.tab === this._tab));
 
-    // 列表
     const list = root.querySelector('.list');
     if (this._tab === 'light') {
       const areaOf = {};
       areas.forEach((a) => a.lights.forEach((id) => { areaOf[id] = a.name; }));
       const rows = scope.slice();
       if (!sel) {
-        const ord = {};
+        const ord = {}, aidOf = {};
         areas.forEach((a, i) => { ord[a.id] = i; });
-        const aidOf = {};
         Object.keys(lights).forEach((k) => lights[k].forEach((id) => { aidOf[id] = k; }));
         rows.sort((x, y) => (ord[aidOf[x]] ?? 99) - (ord[aidOf[y]] ?? 99));
       }
@@ -367,31 +547,30 @@ class Xiaoboard extends HTMLElement {
         const st = this._hass.states[id] || { attributes: {} };
         const on = st.state === 'on';
         const nm = (st.attributes && st.attributes.friendly_name) || id;
-        const pct = st.attributes && st.attributes.brightness
-          ? Math.round((st.attributes.brightness / 255) * 100) : 0;
+        const pct = st.attributes && st.attributes.brightness ? Math.round((st.attributes.brightness / 255) * 100) : 0;
         const rn = areaOf[id] || '';
         const tag = (!sel && rn && !nm.startsWith(rn)) ? `<span class="tag">${rn}</span>` : '';
-        return `<div class="lrow${on ? ' on' : ''}">
-          ${tag}<div class="nm" title="${nm}">${nm}</div>
+        return `<div class="lrow${on ? ' on' : ''}">${tag}
+          <div class="nm" title="${nm}">${nm}</div>
           ${on ? `<div class="slide"><input type="range" min="1" max="100" value="${pct}" data-id="${id}"><em>${pct}%</em></div>` : ''}
-          <div class="sw${on ? ' on' : ''}" data-id="${id}"></div>
-        </div>`;
+          <div class="sw${on ? ' on' : ''}" data-id="${id}"></div></div>`;
       }).join('') || '<div class="empty">这个空间没有灯</div>';
     } else if (this._tab === 'climate') {
-      const clim = Object.keys(this._hass.states).filter((id) => id.startsWith('climate.'));
       list.innerHTML = clim.map((id) => {
         const st = this._hass.states[id];
         const nm = (st.attributes && st.attributes.friendly_name) || id;
+        const tv = st.state === 'off' ? '关闭' : (st.attributes.temperature ? st.attributes.temperature + '°C' : st.state);
         return `<div class="lrow${st.state !== 'off' ? ' on' : ''}"><div class="nm">${nm}</div>
-          <div class="nm" style="flex:0 0 60px;text-align:right;color:#ffcc88">${st.state}</div></div>`;
+          <div class="nm" style="flex:0 0 66px;text-align:right;color:#ffcc88">${tv}</div></div>`;
       }).join('') || '<div class="empty">未接入空调</div>';
     } else {
       const others = Object.keys(this._hass.states)
-        .filter((id) => /^(fan|switch|media_player|cover)\./.test(id)).slice(0, 40);
+        .filter((id) => /^(fan|switch|cover|media_player)\./.test(id)).slice(0, 40);
       list.innerHTML = others.map((id) => {
         const st = this._hass.states[id];
         const nm = (st.attributes && st.attributes.friendly_name) || id;
-        return `<div class="lrow${st.state === 'on' ? ' on' : ''}"><div class="nm">${nm}</div>
+        const on = ['on', 'open', 'playing'].includes(st.state);
+        return `<div class="lrow${on ? ' on' : ''}"><div class="nm">${nm}</div>
           <div class="nm" style="flex:0 0 52px;text-align:right;color:#9fc2ee">${st.state}</div></div>`;
       }).join('') || '<div class="empty">未接入家电</div>';
     }
