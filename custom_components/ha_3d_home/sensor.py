@@ -1,4 +1,4 @@
-"""小米天气传感器（weatherapi.market.xiaomi.com，与米家 App 天气同源）。"""
+"""天气传感器：小米天气（米家同源）+ Windy 风格风场（Open-Meteo，ECMWF/GFS）。"""
 from __future__ import annotations
 
 import logging
@@ -281,5 +281,284 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     if data_store is None:
         data_store = store["xiaomi_weather"] = XiaomiWeatherData()
     await data_store.async_get()
-    async_add_entities([XiaomiWeatherSensor(data_store, spec) for spec in SPECS], update_before_add=True)
+    windy_store = store.get("windy_weather")
+    if windy_store is None:
+        windy_store = store["windy_weather"] = WindyWeatherData()
+    await windy_store.async_get()
+    async_add_entities(
+        [XiaomiWeatherSensor(data_store, spec) for spec in SPECS]
+        + [WindyWeatherSensor(windy_store, spec) for spec in SPECS_WINDY],
+        update_before_add=True,
+    )
     return True
+
+
+# ===================== Windy 风格风场（Open-Meteo: ECMWF / GFS） =====================
+WO_URL = (
+    "https://api.open-meteo.com/v1/forecast?latitude=30.31&longitude=112.25"
+    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,"
+    "weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+    "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m"
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,"
+    "precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset"
+    "&timezone=Asia%2FShanghai&forecast_days=7&wind_speed_unit=kmh"
+)
+AQ_URL = (
+    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=30.31&longitude=112.25"
+    "&current=european_aqi,pm10,pm2_5&timezone=Asia%2FShanghai"
+)
+
+# WMO 天气代码 → 中文
+WMO_CN = {
+    0: "晴", 1: "晴间多云", 2: "多云", 3: "阴",
+    45: "雾", 48: "冻雾",
+    51: "毛毛雨", 53: "小雨", 55: "中雨", 56: "冻雨", 57: "冻雨",
+    61: "小雨", 63: "中雨", 65: "大雨", 66: "冻雨", 67: "冻雨",
+    71: "小雪", 73: "中雪", 75: "大雪", 77: "米雪",
+    80: "阵雨", 81: "强阵雨", 82: "暴雨", 85: "阵雪", 86: "强阵雪",
+    95: "雷阵雨", 96: "雷阵雨伴冰雹", 99: "强雷雨伴冰雹",
+}
+
+
+def _wmo(code: Any) -> str:
+    try:
+        return WMO_CN.get(int(code), "未知")
+    except (TypeError, ValueError):
+        return "未知"
+
+
+def _bearing_cn(deg: Any) -> str:
+    try:
+        d = float(deg) % 360
+    except (TypeError, ValueError):
+        return ""
+    names = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"]
+    return names[int((d + 22.5) // 45) % 8] + "风"
+
+
+class WindyWeatherData:
+    """Open-Meteo 取数（预报 + 空气质量），10 分钟节流。"""
+
+    def __init__(self) -> None:
+        self.data: dict[str, Any] | None = None
+        self.error: str | None = None
+        self.ts: float = 0.0
+
+    async def async_get(self, force: bool = False) -> dict[str, Any] | None:
+        if not force and self.data is not None and time.time() - self.ts < 600:
+            return self.data
+        out: dict[str, Any] = {"fc": None, "aq": None}
+        try:
+            async with aiohttp.ClientSession(headers=HEADERS) as sess:
+                async with async_timeout.timeout(20):
+                    resp = await sess.get(WO_URL)
+                    if resp.status == 200:
+                        out["fc"] = await resp.json(content_type=None)
+                    else:
+                        self.error = f"HTTP {resp.status}"
+                async with async_timeout.timeout(20):
+                    resp2 = await sess.get(AQ_URL)
+                    if resp2.status == 200:
+                        out["aq"] = await resp2.json(content_type=None)
+        except Exception as err:  # noqa: BLE001
+            self.error = str(err)
+            _LOGGER.warning("Open-Meteo 取数失败: %s", err)
+        if out["fc"]:
+            self.data = out
+            self.ts = time.time()
+            self.error = None
+        return self.data
+
+
+def _wo_cur(d: dict[str, Any]) -> dict[str, Any]:
+    return ((d or {}).get("fc") or {}).get("current") or {}
+
+
+def _wo_daily(d: dict[str, Any]) -> dict[str, Any]:
+    return ((d or {}).get("fc") or {}).get("daily") or {}
+
+
+def _wo_aq(d: dict[str, Any]) -> dict[str, Any]:
+    return ((d or {}).get("aq") or {}).get("current") or {}
+
+
+def _wo_daily_list(d: dict[str, Any]) -> list[dict[str, Any]]:
+    dl = _wo_daily(d)
+    times = dl.get("time") or []
+    out: list[dict[str, Any]] = []
+    for i, day in enumerate(times[:7]):
+        out.append({
+            "date": day,
+            "code": (dl.get("weather_code") or [None])[i],
+            "day": _wmo((dl.get("weather_code") or [None])[i]),
+            "high": (dl.get("temperature_2m_max") or [None])[i],
+            "low": (dl.get("temperature_2m_min") or [None])[i],
+            "precip": (dl.get("precipitation_sum") or [None])[i],
+            "pop": (dl.get("precipitation_probability_max") or [None])[i],
+            "wind": (dl.get("wind_speed_10m_max") or [None])[i],
+            "gust": (dl.get("wind_gusts_10m_max") or [None])[i],
+            "sunrise": (dl.get("sunrise") or [None])[i],
+            "sunset": (dl.get("sunset") or [None])[i],
+        })
+    return out
+
+
+def _wo_hourly(d: dict[str, Any], limit: int = 12) -> list[dict[str, Any]]:
+    h = ((d or {}).get("fc") or {}).get("hourly") or {}
+    times = h.get("time") or []
+    temps = h.get("temperature_2m") or []
+    codes = h.get("weather_code") or []
+    pops = h.get("precipitation_probability") or []
+    winds = h.get("wind_speed_10m") or []
+    out: list[dict[str, Any]] = []
+    for i, t in enumerate(times[:limit]):
+        out.append({
+            "t": str(t)[11:16],
+            "temp": temps[i] if i < len(temps) else None,
+            "wx": _wmo(codes[i]) if i < len(codes) else "",
+            "pop": pops[i] if i < len(pops) else None,
+            "wind": winds[i] if i < len(winds) else None,
+        })
+    return out
+
+
+def _eu_level(raw: Any) -> str:
+    """欧洲 AQI 分级（0-20 优 / 20-40 良 / 40-60 中等 / 60-80 较差 / 80-100 很差 / 100+ 极差）。"""
+    try:
+        n = float(raw)
+    except (TypeError, ValueError):
+        return "未知"
+    for limit, name in [(20, "优"), (40, "良"), (60, "中等"), (80, "较差"), (100, "很差"), (9999, "极差")]:
+        if n <= limit:
+            return name
+    return "未知"
+
+
+SPECS_WINDY: list[dict[str, Any]] = [
+    {
+        "key": "condition", "name": "天气", "icon": "mdi:weather-partly-cloudy",
+        "fn": lambda d: _wmo(_wo_cur(d).get("weather_code")),
+    },
+    {
+        "key": "temperature", "name": "温度", "icon": "mdi:thermometer", "unit": "°C",
+        "fn": lambda d: _wo_cur(d).get("temperature_2m"),
+    },
+    {
+        "key": "feels_like", "name": "体感温度", "icon": "mdi:thermometer-lines", "unit": "°C",
+        "fn": lambda d: _wo_cur(d).get("apparent_temperature"),
+    },
+    {
+        "key": "humidity", "name": "相对湿度", "icon": "mdi:water-percent", "unit": "%",
+        "fn": lambda d: _wo_cur(d).get("relative_humidity_2m"),
+    },
+    {
+        "key": "wind_speed", "name": "风速", "icon": "mdi:weather-windy", "unit": "km/h",
+        "fn": lambda d: _wo_cur(d).get("wind_speed_10m"),
+        "extra": lambda d: {
+            "wind_degree": _wo_cur(d).get("wind_direction_10m"),
+            "wind_bearing": _bearing_cn(_wo_cur(d).get("wind_direction_10m")),
+            "gust": _wo_cur(d).get("wind_gusts_10m"),
+        },
+    },
+    {
+        "key": "wind_gusts", "name": "阵风", "icon": "mdi:weather-windy-variant", "unit": "km/h",
+        "fn": lambda d: _wo_cur(d).get("wind_gusts_10m"),
+    },
+    {
+        "key": "wind_bearing", "name": "风向", "icon": "mdi:compass-outline", "unit": "°",
+        "fn": lambda d: _wo_cur(d).get("wind_direction_10m"),
+        "extra": lambda d: {"text": _bearing_cn(_wo_cur(d).get("wind_direction_10m"))},
+    },
+    {
+        "key": "pressure", "name": "气压", "icon": "mdi:gauge", "unit": "hPa",
+        "fn": lambda d: _wo_cur(d).get("pressure_msl"),
+    },
+    {
+        "key": "cloud_cover", "name": "云量", "icon": "mdi:cloud-percent-outline", "unit": "%",
+        "fn": lambda d: _wo_cur(d).get("cloud_cover"),
+    },
+    {
+        "key": "precipitation", "name": "降水量", "icon": "mdi:weather-rainy", "unit": "mm",
+        "fn": lambda d: _wo_cur(d).get("precipitation"),
+    },
+    {
+        "key": "sunrise", "name": "日出时间", "icon": "mdi:weather-sunset-up",
+        "fn": lambda d: (_wo_daily_list(d) or [{}])[0].get("sunrise", "")[11:16] or None,
+    },
+    {
+        "key": "sunset", "name": "日落时间", "icon": "mdi:weather-sunset-down",
+        "fn": lambda d: (_wo_daily_list(d) or [{}])[0].get("sunset", "")[11:16] or None,
+    },
+    {
+        "key": "aqi", "name": "空气质量指数", "icon": "mdi:air-filter", "unit": "AQI",
+        "fn": lambda d: _wo_aq(d).get("european_aqi"),
+        "extra": lambda d: {
+            "pm25": _wo_aq(d).get("pm2_5"),
+            "pm10": _wo_aq(d).get("pm10"),
+            "level": _eu_level(_wo_aq(d).get("european_aqi")),
+        },
+    },
+    {
+        "key": "hourly", "name": "逐小时天气", "icon": "mdi:chart-timeline-variant",
+        "fn": lambda d: (_wo_hourly(d, 1) or [{}])[0].get("wx", "未知"),
+        "extra": lambda d: {"hours": _wo_hourly(d, 12)},
+    },
+    {
+        "key": "forecast", "name": "未来天气", "icon": "mdi:calendar-clock",
+        "fn": lambda d: (_wo_daily_list(d) or [{}])[0].get("day", "未知"),
+        "extra": lambda d: {
+            "forecast": _wo_daily_list(d),
+            "model": "ECMWF / GFS（Open-Meteo）",
+        },
+    },
+]
+
+
+class WindyWeatherSensor(SensorEntity):
+    _attr_should_poll = True
+    _attr_has_entity_name = False
+
+    def __init__(self, data_store: WindyWeatherData, spec: dict[str, Any]) -> None:
+        self._store = data_store
+        self._spec = spec
+        self._value: Any = None
+        self._attrs: dict[str, Any] = {}
+        self._attr_name = f"Windy天气 {spec['name']}"
+        self.entity_id = f"sensor.windy_weather_{spec['key']}"
+        self._attr_unique_id = f"ha_3d_home_windy_weather_{spec['key']}"
+        self._attr_icon = spec.get("icon")
+        self._attr_native_unit_of_measurement = spec.get("unit")
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, "windy_weather")},
+            name="Windy 天气",
+            manufacturer="Open-Meteo",
+            model="ECMWF / GFS 风场预报",
+        )
+
+    @property
+    def native_value(self) -> Any:
+        return self._value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return self._attrs
+
+    async def async_update(self) -> None:
+        data = await self._store.async_get()
+        if not data:
+            return
+        try:
+            self._value = self._spec["fn"](data)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Windy 天气字段 %s 解析失败: %s", self._spec["key"], err)
+            return
+        extra = self._spec.get("extra")
+        if extra:
+            try:
+                self._attrs = {k: v for k, v in (extra(data) or {}).items() if v is not None}
+            except Exception:  # noqa: BLE001
+                self._attrs = {}
+        self._attrs["source"] = "Open-Meteo（ECMWF / GFS，与 Windy 同源模型）"
