@@ -16,9 +16,23 @@ const ROOM_ORDER = ['客厅', '餐厅', '厨房', '主卧', '儿童房', '书房
 /* 常用设备：能用实体就绑实体，绑不到就留「待接入」占位 */
 const DEVICE_SLOTS = [
   { key: 'vacuum', name: '扫地机', icon: 'mdi:robot-vacuum', ent: 'vacuum.roborock_ca86_2mv3_robot_cleaner', dom: 'vacuum' },
-  { key: 'dish', name: '洗碗机', icon: 'mdi:dishwasher', match: /洗碗/i },
-  { key: 'washer', name: '洗衣机', icon: 'mdi:washing-machine', match: /洗衣机|洗衣机房|洗衣设备/ },
-  { key: 'dryer', name: '烘干机', icon: 'mdi:tumble-dryer', match: /烘干/ },
+  { key: 'dish', name: '洗碗机', icon: 'mdi:dishwasher', match: /洗碗/,
+    ent: 'switch.bshcn_zb69mc_fe84_switch_status',
+    st: 'sensor.bshcn_zb69mc_fe84_dishwasher', left: 'sensor.bshcn_zb69mc_fe84_left_time',
+    mode: 'select.bshcn_zb69mc_fe84_mode',
+    start: 'button.bshcn_zb69mc_fe84_start_wash', pause: 'button.bshcn_zb69mc_fe84_pause',
+    stop: 'button.bshcn_zb69mc_fe84_stop_washing' },
+  { key: 'washer', name: '洗衣机', icon: 'mdi:washing-machine', match: /洗衣机|洗衣机房|洗衣设备/,
+    ent: 'switch.bshcn_k7d10w_c5e4_switch_status',
+    st: 'sensor.bshcn_k7d10w_c5e4_washer', left: 'sensor.bshcn_k7d10w_c5e4_left_time',
+    fault: 'sensor.bshcn_k7d10w_c5e4_device_fault', mode: 'select.bshcn_k7d10w_c5e4_mode',
+    start: 'button.bshcn_k7d10w_c5e4_start_wash', pause: 'button.bshcn_k7d10w_c5e4_pause',
+    stop: 'button.bshcn_k7d10w_c5e4_stop_washing' },
+  { key: 'dryer', name: '烘干机', icon: 'mdi:tumble-dryer', match: /烘干|干衣/,
+    ent: 'switch.bshcn_k7u10w_2c5d_switch_status',
+    st: 'sensor.bshcn_k7u10w_2c5d_dryer', left: 'sensor.bshcn_k7u10w_2c5d_left_time',
+    mode: 'select.bshcn_k7u10w_2c5d_mode',
+    start: 'button.bshcn_k7u10w_2c5d_start_drying', pause: 'button.bshcn_k7u10w_2c5d_pause' },
   { key: 'purifier', name: '净化器', icon: 'mdi:air-purifier', ent: 'fan.xiaomi_mp5_be04_air_purifier' },
   { key: 'hood', name: '油烟机', icon: 'mdi:range-hood', ent: 'fan.xiaomi_jws3p_0e59_hood' },
   { key: 'water', name: '净水器', icon: 'mdi:water-percent', match: /净水/ },
@@ -32,6 +46,19 @@ const DEVICE_SLOTS = [
       'binary_sensor.haier_04c9dea550b2_vtroomdoorstatus'] },
 ];
 
+/* 西门子家电（米家同步进来的 bshcn 设备）状态与程序中文名 */
+const BSH_STATE = { idle: '待机', inactive: '待机', ready: '就绪', running: '运行中', finished: '已完成',
+  paused: '暂停', delayedstart: '预约中', error: '故障', off: '已关机', on: '已开机', unknown: '', unavailable: '离线' };
+const BSH_MODE = {
+  'Smart': '智能洗', 'Energy Saving': '节能洗', 'Quick Wash': '快洗', 'Daily Wash': '日常洗', 'Ultra Clean Washing': '超净洗',
+  'Quick Dry': '快烘', 'Mix': '混合', 'Super Dry': '超干', 'AntiBacteria': '除菌', 'Bedding': '床品',
+  'SilkDehumidify': '丝绸祛湿', 'Down Coat': '羽绒服', 'Cotton Linen': '棉麻', 'Time Dry': '定时烘干', 'Cold Air': '冷风',
+  'Shirt': '衬衫', 'Underwear': '内衣', 'Jeans': '牛仔', 'Sportswear': '运动服', 'Synthetic': '化纤', 'Uniform': '制服',
+  'Towels': '毛巾', 'Baby Care': '婴童', 'Pillows': '枕头', 'DeepClean': '深度清洁', 'Sterilization': '除菌',
+  'Wool': '羊毛', 'Bdlinen': '床品', 'AOAirWash': '空气洗', 'DarkWash': '深色洗', 'SteamDegem': '蒸汽除皱',
+  'Outdoor': '户外', 'Hygiene': '卫生', 'SilentWash': '静音洗', 'Dewrinkle': '除皱', 'Cotton': '棉织物', 'Spin': '单脱水',
+  'Drum Clean': '筒自洁', 'InteMix': '强力混合', 'MyTime': '自定时', 'Delicate': '轻柔', 'Rinse': '漂洗',
+};
 /* 灯的真正开关在墙上的继电器：灯具断电时米家只会沉默，云端状态会一直停在「开」。
    这里把每路灯绑定到它所在回路的开关按键，只有开关按键和灯状态都为开，才算亮。 */
 const LIGHT_GATES = [
@@ -533,6 +560,12 @@ const CSS = `
 .devd-acts .go{flex:1;text-align:center;padding:9px;border-radius:10px;font-size:12px;cursor:pointer;
   border:1px solid rgba(110,180,255,.34);background:rgba(52,118,220,.18);color:#d6ebff;}
 .devd-acts .go:hover{background:rgba(70,150,255,.3);}
+.devd-modes-lab{font-size:10.5px;color:#7f9dc4;margin-top:2px;letter-spacing:.5px;}
+.devd-modes{display:flex;flex-wrap:wrap;gap:6px;max-height:124px;overflow:auto;padding-right:2px;}
+.devd-modes .go{flex:0 0 auto;padding:5px 9px;border-radius:8px;font-size:11px;cursor:pointer;
+  background:rgba(52,118,220,.18);border:1px solid rgba(110,180,255,.3);color:#cfe4ff;}
+.devd-modes .go.on{background:rgba(90,170,255,.34);border-color:rgba(150,200,255,.6);color:#f2f9ff;font-weight:600;
+  box-shadow:0 0 10px rgba(70,150,255,.35) inset;}
 
 /* 二级面板：赛博深蓝 */
 .spanel{border-color:rgba(100,175,255,.34) !important;
@@ -1035,6 +1068,12 @@ class Xiaoboard extends HTMLElement {
       const id = this._findEntity(slot);
       const st = id ? this._hass.states[id] : null;
       s += slot.key + (st ? st.state : 'none');
+      if (slot.st) {
+        const z = this._hass.states[slot.st];
+        const zl = this._hass.states[slot.left];
+        const zm = this._hass.states[slot.mode];
+        s += (z ? z.state : '-') + (zl ? zl.state : '') + (zm ? zm.state : '');
+      }
     }
     for (const id of Object.keys(this._hass.states)) {
       if (!id.startsWith('climate.')) continue;
@@ -1360,6 +1399,11 @@ class Xiaoboard extends HTMLElement {
       if (st) h.callService('vacuum', st.state === 'cleaning' ? 'return_to_base' : 'start', { entity_id: id });
     } else if (k === 'dev_toggle') {
       this._toggleDevice(id);
+    } else if (k === 'app_press') {
+      if (id) h.callService('button', 'press', { entity_id: id });
+    } else if (k === 'app_mode') {
+      const [eid, val] = id.split('|');
+      if (eid && val) h.callService('select', 'select_option', { entity_id: eid, option: val });
     } else if (k === 'dev_more') {
       this._sheet = null;
       this._paintSheet();
@@ -1408,7 +1452,7 @@ class Xiaoboard extends HTMLElement {
         <div class="devd-s">尚未接入 Home Assistant</div></div></div></div>`;
     }
     const dom = id.split('.')[0];
-    const on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
+    let on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
     const CN = { docked: '在充电', charging: '充电中', cleaning: '清扫中', returning: '回充中',
       idle: '待机', paused: '暂停', off: '已关闭', on: '已开启', unavailable: '离线', unknown: '未知' };
     const txt = CN[st.state] || st.state;
@@ -1418,7 +1462,24 @@ class Xiaoboard extends HTMLElement {
       return x && x.state !== 'unavailable' && x.state !== 'unknown' ? x.state : '--';
     };
     let detail = '';
-    if (slot.key === 'fridge') {
+    if (slot.st) {
+      const raw = gv(slot.st);
+      const mins = parseInt(gv(slot.left), 10);
+      const md = gv(slot.mode);
+      const ft = slot.fault ? gv(slot.fault) : null;
+      if (raw === 'running' || raw === 'paused' || raw === 'delayedstart' || raw === 'finished') on = true;
+      detail = `<div class="devd-met">
+        <span>状态<b>${BSH_STATE[raw] || raw}</b></span>
+        <span>剩余<b>${mins > 0 ? mins + ' 分钟' : '--'}</b></span>
+        <span>程序<b>${md === '--' || md === 'unknown' ? '--' : (BSH_MODE[md] || md)}</b></span>
+        ${ft != null ? `<span>故障<b class="${ft !== 'no faults' && ft !== '--' ? 'warn' : ''}">${ft === 'no faults' ? '无' : ft}</b></span>` : ''}</div>`;
+      const optSt = this._hass.states[slot.mode];
+      const opts = (optSt && optSt.attributes && optSt.attributes.options) || [];
+      if (opts.length) {
+        detail += `<div class="devd-modes-lab">洗涤程序</div><div class="devd-modes">${opts.map((o) =>
+          `<span class="go${o === md ? ' on' : ''}" data-k="app_mode" data-id="${slot.mode}|${o}">${BSH_MODE[o] || o}</span>`).join('')}</div>`;
+      }
+    } else if (slot.key === 'fridge') {
       const doors = (slot.doors || []).map((d) => this._hass.states[d]).filter(Boolean);
       const open = doors.filter((d) => d.state === 'on').length;
       detail = `<div class="devd-met">
@@ -1436,7 +1497,12 @@ class Xiaoboard extends HTMLElement {
         <span>设备<b>${attrs.friendly_name || slot.name}</b></span></div>`;
     }
     const acts = [];
-    if (dom === 'vacuum') {
+    if (slot.st) {
+      acts.push({ k: 'dev_toggle', id, t: st.state === 'on' ? '关机' : '开机' });
+      if (slot.start) acts.push({ k: 'app_press', id: slot.start, t: slot.key === 'dryer' ? '开始烘干' : '开始洗涤' });
+      if (slot.pause) acts.push({ k: 'app_press', id: slot.pause, t: '暂停' });
+      if (slot.stop) acts.push({ k: 'app_press', id: slot.stop, t: '停止' });
+    } else if (dom === 'vacuum') {
       acts.push({ k: 'dev_toggle', id, t: st.state === 'cleaning' ? '回充' : '开始清扫' });
     } else if (['switch', 'light', 'fan', 'climate', 'humidifier', 'water_heater'].includes(dom)) {
       acts.push({ k: 'dev_toggle', id, t: on ? '关闭' : '打开' });
@@ -1618,10 +1684,22 @@ class Xiaoboard extends HTMLElement {
           <div class="dv-tx"><div class="dn">${slot.name}</div><div class="ds">未接入</div></div>
           <span class="dv-sw"></span></div>`;
       }
-      const on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
+      let on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
       let txt = st.state;
       let warn = false;
-      if (slot.key === 'vacuum') txt = vacTxt;
+      if (slot.st) {
+        const ss0 = this._hass.states[slot.st];
+        const raw = ss0 ? ss0.state : 'unknown';
+        const lt = slot.left ? this._hass.states[slot.left] : null;
+        const mins = lt && lt.state && !isNaN(parseInt(lt.state, 10)) ? parseInt(lt.state, 10) : 0;
+        txt = BSH_STATE[raw] || raw;
+        if (mins > 0) txt = '剩 ' + mins + ' 分钟';
+        const ft = slot.fault ? this._hass.states[slot.fault] : null;
+        if (ft && ft.state && ft.state !== 'no faults' && ft.state !== 'unavailable' && ft.state !== 'unknown') { warn = true; txt = '故障'; }
+        if (raw === 'running' || raw === 'paused' || raw === 'delayedstart' || raw === 'finished') on = true;
+        if (raw === 'unavailable' || !ss0) { txt = '离线'; on = false; }
+      }
+      else if (slot.key === 'vacuum') txt = vacTxt;
       else if (slot.key === 'fridge') {
         const fr = this._hass.states[slot.extra];
         const al = slot.alter ? this._hass.states[slot.alter] : null;
