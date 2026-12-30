@@ -420,9 +420,15 @@ const CSS = `
 .rttl{color:#7fa6d4 !important;letter-spacing:1.2px !important;}
 
 /* 顶部环形仪表 */
-.head{gap:12px !important;align-items:center !important;}
-.greet{flex:1 1 auto;}
-.hrings{display:flex;gap:14px;align-items:center;}
+.head{display:grid !important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+  align-items:center !important;gap:10px !important;}
+.greet{justify-self:start;flex:0 0 auto;}
+.brand{justify-self:center;text-align:center;font-size:16px;font-weight:700;letter-spacing:4px;
+  color:#e8f4ff;text-shadow:0 0 20px rgba(80,170,255,.55);white-space:nowrap;}
+.brand span{display:block;font-size:7.5px;letter-spacing:2.6px;color:#5f8ec4;margin-top:3px;font-weight:500;}
+.hright{justify-self:end;display:flex;align-items:center;gap:12px;}
+.clock{margin-left:0 !important;}
+.hrings{display:flex;gap:13px;align-items:center;}
 .hr{display:flex;flex-direction:column;align-items:center;gap:4px;}
 .hr em{font-style:normal;font-size:8.5px;letter-spacing:1.4px;color:#6c8dbb;}
 .ring{--p:0;--c:#3f8cff;width:50px;height:50px;border-radius:50%;position:relative;display:grid;place-items:center;
@@ -507,6 +513,26 @@ const CSS = `
 .btn:hover{background:rgba(60,130,230,.32) !important;box-shadow:0 0 14px rgba(60,140,255,.35);}
 .btn.warm{background:linear-gradient(135deg,rgba(255,171,77,.22),rgba(255,140,60,.12)) !important;
   border-color:rgba(255,180,90,.42) !important;color:#ffe4c1 !important;}
+
+/* 常用设备二级面板 */
+.devd{display:flex;flex-direction:column;gap:10px;}
+.devd-top{display:flex;align-items:center;gap:10px;}
+.devd-top ha-icon{--mdc-icon-size:32px !important;}
+.devd-info{flex:1;min-width:0;}
+.devd-n{font-size:14.5px;color:#eaf5ff;font-weight:650;}
+.devd-s{font-size:11px;color:#8fb2dd;margin-top:3px;}
+.devd-badge{font-size:10px;padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.07);
+  color:#9db4d4;font-weight:600;flex:0 0 auto;}
+.devd-badge.on{background:rgba(255,176,80,.18);color:#ffd08a;box-shadow:inset 0 0 12px rgba(255,176,80,.22);}
+.devd-met{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;padding:11px 12px;border-radius:11px;
+  background:rgba(24,52,92,.5);border:1px solid rgba(86,152,255,.18);}
+.devd-met span{display:flex;align-items:center;font-size:11px;color:#8fb2dd;}
+.devd-met b{margin-left:auto;font-size:12px;color:#e6f4ff;font-weight:650;}
+.devd-met b.warn{color:#ff9a5a;}
+.devd-acts{display:flex;gap:8px;flex-wrap:wrap;}
+.devd-acts .go{flex:1;text-align:center;padding:9px;border-radius:10px;font-size:12px;cursor:pointer;
+  border:1px solid rgba(110,180,255,.34);background:rgba(52,118,220,.18);color:#d6ebff;}
+.devd-acts .go:hover{background:rgba(70,150,255,.3);}
 
 /* 二级面板：赛博深蓝 */
 .spanel{border-color:rgba(100,175,255,.34) !important;
@@ -862,13 +888,16 @@ class Xiaoboard extends HTMLElement {
     root.innerHTML = `<style>${CSS}</style>
       <div class="board">
         <div class="head">
-          <div class="greet"><div class="hn">潘潘和俊儿的家</div><div class="g1"></div><div class="g2"></div></div>
-          <div class="hrings">
-            <div class="hr"><div class="ring r-lights" style="--c:#3f8cff"><b class="s-lights">-</b></div><em>灯光</em></div>
-            <div class="hr"><div class="ring r-devp" style="--c:#2fe0c0"><b class="s-devp">-</b></div><em>在线率</em></div>
-            <div class="hr"><div class="ring r-ac" style="--c:#ffb14d"><b class="s-ac">-</b></div><em>空调</em></div>
+          <div class="greet"><div class="g1"></div><div class="g2"></div></div>
+          <div class="brand">潘潘和俊儿的家<span>SMART HOME · 30-1-2201</span></div>
+          <div class="hright">
+            <div class="hrings">
+              <div class="hr"><div class="ring r-lights" style="--c:#3f8cff"><b class="s-lights">-</b></div><em>灯光</em></div>
+              <div class="hr"><div class="ring r-devp" style="--c:#2fe0c0"><b class="s-devp">-</b></div><em>在线率</em></div>
+              <div class="hr"><div class="ring r-ac" style="--c:#ffb14d"><b class="s-ac">-</b></div><em>空调</em></div>
+            </div>
+            <div class="clock"><b>--:--</b><i>:--</i></div>
           </div>
-          <div class="clock"><b>--:--</b><i>:--</i></div>
         </div>
         <div class="body">
           <div class="col">
@@ -947,8 +976,8 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.devs').addEventListener('click', (e) => {
       const d = e.target.closest('.dev');
       if (!d || d.classList.contains('empty')) return;
-      if (d.dataset.k === 'fridge') { this._moreInfo(d.dataset.id); return; }
-      this._toggleDevice(d.dataset.id);
+      this._sheet = { k: 'dev', key: d.dataset.k, id: d.dataset.id };
+      this._paintSheet();
     });
     root.querySelector('.acs').addEventListener('click', (e) => {
       const c = e.target.closest('.ac');
@@ -1000,6 +1029,10 @@ class Xiaoboard extends HTMLElement {
     if (kind === 'wx') {
       const wx = this._wx();
       return '天气 · ' + ((wx && wx.src) || '小米天气');
+    }
+    if (kind === 'dev') {
+      const slot = DEVICE_SLOTS.find((x) => x.key === s.key);
+      return (slot ? slot.name : '设备') + ' · 控制';
     }
     const m = { covers: '全屋窗帘 · 按房间', vacuum: '扫地机器人' };
     return m[kind] || '';
@@ -1096,6 +1129,12 @@ class Xiaoboard extends HTMLElement {
       sh.querySelector('.sn').style.display = 'none';
       return;
     }
+    if (this._sheetKind() === 'dev') {
+      sh.querySelector('.sb').innerHTML = this._devFull();
+      sh.querySelector('.sfoot').innerHTML = '';
+      sh.querySelector('.sn').style.display = 'none';
+      return;
+    }
     const rows = this._sheetRows();
     sh.querySelector('.sb').innerHTML = rows.map((r) => (r.chips
       ? `<div class="srow"><span class="rn">${r.room}</span><span class="ch">`
@@ -1152,6 +1191,13 @@ class Xiaoboard extends HTMLElement {
     } else if (k === 'vac') {
       const st = h.states[id];
       if (st) h.callService('vacuum', st.state === 'cleaning' ? 'return_to_base' : 'start', { entity_id: id });
+    } else if (k === 'dev_toggle') {
+      this._toggleDevice(id);
+    } else if (k === 'dev_more') {
+      this._sheet = null;
+      this._paintSheet();
+      this._moreInfo(id);
+      return;
     }
     setTimeout(() => { this._sig = ''; this._paint(); }, 800);
   }
@@ -1180,6 +1226,65 @@ class Xiaoboard extends HTMLElement {
     else if (key === 'covers') for (const id of Object.keys(h.states).filter((i) => i.startsWith('cover.'))) h.callService('cover', on ? 'open_cover' : 'close_cover', { entity_id: id });
     this._paintSheet();
     setTimeout(() => { this._sig = ''; this._paint(); }, 900);
+  }
+
+  /* 常用设备的二级面板：先看状态，再动手 */
+  _devFull() {
+    const s = this._sheet || {};
+    const slot = DEVICE_SLOTS.find((x) => x.key === s.key);
+    if (!slot) return '<div class="empty">未知设备</div>';
+    const id = s.id || this._findEntity(slot);
+    const st = id ? this._hass.states[id] : null;
+    if (!st) {
+      return `<div class="devd"><div class="devd-top"><ha-icon icon="${slot.icon}"></ha-icon>
+        <div class="devd-info"><div class="devd-n">${slot.name}</div>
+        <div class="devd-s">尚未接入 Home Assistant</div></div></div></div>`;
+    }
+    const dom = id.split('.')[0];
+    const on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
+    const CN = { docked: '在充电', charging: '充电中', cleaning: '清扫中', returning: '回充中',
+      idle: '待机', paused: '暂停', off: '已关闭', on: '已开启', unavailable: '离线', unknown: '未知' };
+    const txt = CN[st.state] || st.state;
+    const attrs = st.attributes || {};
+    const gv = (i) => {
+      const x = i ? this._hass.states[i] : null;
+      return x && x.state !== 'unavailable' && x.state !== 'unknown' ? x.state : '--';
+    };
+    let detail = '';
+    if (slot.key === 'fridge') {
+      const doors = (slot.doors || []).map((d) => this._hass.states[d]).filter(Boolean);
+      const open = doors.filter((d) => d.state === 'on').length;
+      detail = `<div class="devd-met">
+        <span>冷藏<b>${gv(slot.ent)}°C</b></span><span>冷冻<b>${gv(slot.extra)}°C</b></span>
+        <span>变温<b>${gv(slot.alter)}°C</b></span>
+        <span>门状态<b class="${open ? 'warn' : ''}">${open ? '未关' : '已关'}</b></span></div>`;
+    } else if (slot.key === 'water') {
+      detail = `<div class="devd-met">
+        <span>出水 TDS<b>${gv('sensor.chu_fang_jing_shui_ji_chu_shui_tds')}</b></span>
+        <span>进水 TDS<b>${gv('sensor.chu_fang_jing_shui_ji_jin_shui_tds')}</b></span>
+        <span>RO 寿命<b>${gv('sensor.chu_fang_jing_shui_ji_rolu_xin_sheng_yu_shou_ming')}%</b></span>
+        <span>设备<b>${attrs.friendly_name || slot.name}</b></span></div>`;
+    } else if (attrs.percentage != null) {
+      detail = `<div class="devd-met"><span>档位<b>${attrs.percentage}%</b></span>
+        <span>设备<b>${attrs.friendly_name || slot.name}</b></span></div>`;
+    }
+    const acts = [];
+    if (dom === 'vacuum') {
+      acts.push({ k: 'dev_toggle', id, t: st.state === 'cleaning' ? '回充' : '开始清扫' });
+    } else if (['switch', 'light', 'fan', 'climate', 'humidifier', 'water_heater'].includes(dom)) {
+      acts.push({ k: 'dev_toggle', id, t: on ? '关闭' : '打开' });
+    }
+    acts.push({ k: 'dev_more', id, t: '更多信息 ›' });
+    return `<div class="devd">
+      <div class="devd-top">
+        <ha-icon icon="${slot.icon}"></ha-icon>
+        <div class="devd-info"><div class="devd-n">${slot.name}</div>
+          <div class="devd-s">${txt}</div></div>
+        <b class="devd-badge${on ? ' on' : ''}">${on ? '运行中' : '待机'}</b>
+      </div>
+      ${detail}
+      <div class="devd-acts">${acts.map((a) => `<span class="go" data-k="${a.k}" data-id="${a.id}">${a.t}</span>`).join('')}</div>
+    </div>`;
   }
 
   _toggleDevice(id) {
