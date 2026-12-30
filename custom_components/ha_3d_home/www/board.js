@@ -598,15 +598,40 @@ const CSS = `
   filter:drop-shadow(0 0 14px rgba(72,164,255,.35)) saturate(1.05) contrast(1.05);}
 .phfall{display:none;flex-direction:column;align-items:center;gap:5px;}
 .ph.nolayout .phfall{display:flex;}
-/* 常用设备：右侧 2 列 × 3 行，参考图磁贴感 */
+/* 常用设备：右侧 2 列 × 3 行，参考图磁贴（图标块 + 名称/状态 + 状态开关） */
 .devs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;}
-.dev{padding:8px 9px !important;border-radius:10px !important;
-  display:grid !important;grid-template-columns:1fr auto;grid-template-areas:"n i" "s i";gap:1px 6px;align-items:center;}
-.dev ha-icon{grid-area:i;--mdc-icon-size:17px !important;}
-.dev .dn{grid-area:n;font-size:10.5px !important;color:#dbeafb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.dev .ds{grid-area:s;font-size:8.5px !important;color:#7f9dc4;-webkit-line-clamp:2;}
-.dev.on{background:linear-gradient(160deg,rgba(30,74,140,.6),rgba(10,24,44,.9)) !important;
-  border-color:rgba(120,190,255,.4) !important;}
+.dev{padding:6px 8px !important;border-radius:10px !important;min-height:0 !important;
+  display:flex !important;flex-direction:row !important;align-items:center !important;gap:7px !important;}
+.dev .dv-ic{width:28px;height:28px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;
+  background:rgba(44,104,196,.24);border:1px solid rgba(92,158,255,.28);box-shadow:inset 0 0 10px rgba(60,140,255,.18);}
+.dev .dv-ic ha-icon{--mdc-icon-size:16px !important;}
+.dev .dv-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
+.dev .dn{font-size:10.5px !important;color:#dbeafb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dev .ds{font-size:8.5px !important;color:#7f9dc4;-webkit-line-clamp:2;}
+.dev .dv-sw{width:24px;height:13px;border-radius:8px;flex:0 0 auto;position:relative;
+  background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);transition:.2s;}
+.dev .dv-sw::after{content:"";position:absolute;top:1.5px;left:1.5px;width:8px;height:8px;border-radius:50%;
+  background:#8ea6c2;transition:.2s;}
+.dev.on .dv-ic{background:rgba(255,170,70,.2);border-color:rgba(255,186,100,.45);box-shadow:inset 0 0 10px rgba(255,170,70,.25);}
+.dev.on .dv-sw{background:rgba(56,146,255,.55);border-color:rgba(120,196,255,.75);box-shadow:0 0 9px rgba(70,150,255,.5);}
+.dev.on .dv-sw::after{left:12px;background:#eef8ff;}
+.dev.empty .dv-ic{background:rgba(120,140,170,.12);border-color:rgba(140,160,190,.18);}
+.dev.empty .dv-sw{opacity:.35;}
+.dev.on{background:linear-gradient(160deg,rgba(26,66,128,.55),rgba(8,20,38,.92)) !important;
+  border-color:rgba(110,178,255,.38) !important;}
+/* 系统通知 */
+.notis{display:flex;flex-direction:column;gap:2px;}
+.nt{display:flex;align-items:center;gap:6px;padding:3.5px 1px;border-bottom:1px dashed rgba(96,160,255,.12);}
+.nt:last-child{border-bottom:none;}
+.nt .ntt{font-size:9px;color:#6f8fba;font-variant-numeric:tabular-nums;flex:0 0 auto;}
+.nt .nti{--mdc-icon-size:12px !important;flex:0 0 auto;}
+.nt .ntx{flex:1;min-width:0;font-size:9.5px;color:#cfe0f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nt .ntg{font-size:8px;padding:1px 5px;border-radius:5px;flex:0 0 auto;line-height:1.5;}
+.ntg.sec{background:rgba(255,90,90,.16);color:#ff9a9a;}
+.ntg.env{background:rgba(60,220,150,.14);color:#7fe3b0;}
+.ntg.en{background:rgba(255,190,80,.16);color:#ffd08a;}
+.ntg.dev{background:rgba(90,150,255,.18);color:#9fc8ff;}
+.notis .empty{padding:6px 0 !important;font-size:10px !important;}
 /* 窗帘紧凑 */
 .curs{gap:4px !important;}
 .crow{padding:4px 7px !important;border-radius:8px !important;gap:5px !important;}
@@ -995,6 +1020,8 @@ class Xiaoboard extends HTMLElement {
             <section class="card"><div class="devs"></div></section>
             <div class="rttl"><s></s>窗帘 / 窗纱<b class="cv-n"></b></div>
             <section class="card"><div class="curs"></div></section>
+            <div class="rttl"><s></s>系统通知<b class="nt-n"></b></div>
+            <section class="card"><div class="notis"></div></section>
           </div>
         </div>
         <div class="strip">
@@ -1528,8 +1555,9 @@ class Xiaoboard extends HTMLElement {
       const id = this._findEntity(slot);
       const st = id ? this._hass.states[id] : null;
       if (!st) {
-        return `<div class="dev card empty"><ha-icon icon="${slot.icon}"></ha-icon>
-          <div class="dn">${slot.name}</div><div class="ds">未接入</div></div>`;
+        return `<div class="dev card empty"><span class="dv-ic"><ha-icon icon="${slot.icon}"></ha-icon></span>
+          <div class="dv-tx"><div class="dn">${slot.name}</div><div class="ds">未接入</div></div>
+          <span class="dv-sw"></span></div>`;
       }
       const on = ['on', 'open', 'cleaning', 'heating', 'cooling'].includes(st.state);
       let txt = st.state;
@@ -1561,9 +1589,10 @@ class Xiaoboard extends HTMLElement {
       }
       const nmAttrs = st.attributes || {};
       return `<div class="dev card${on ? ' on' : ''}${warn ? ' warn' : ''}" data-id="${id}" data-k="${slot.key}">
-        <ha-icon icon="${slot.icon}"></ha-icon>
-        <div class="dn" title="${nmAttrs.friendly_name || slot.name}">${slot.name}</div>
-        <div class="ds">${txt}</div></div>`;
+        <span class="dv-ic"><ha-icon icon="${slot.icon}"></ha-icon></span>
+        <div class="dv-tx"><div class="dn" title="${nmAttrs.friendly_name || slot.name}">${slot.name}</div>
+        <div class="ds">${txt}</div></div>
+        <span class="dv-sw${on ? ' on' : ''}"></span></div>`;
     }).join('');
 
     /* 天气 · 小米天气（迷你卡，点开二级详情） */
@@ -1678,6 +1707,55 @@ class Xiaoboard extends HTMLElement {
       <span class="cn">客厅 / 书房 / 公卫</span><span class="cv">暂无窗帘实体</span></div>`;
     root.querySelector('.curs').innerHTML = curRows + missRow;
     root.querySelector('.cv-n').textContent = `已开 ${curOpen} 组`;
+
+    /* 系统通知：全部由真实实体状态与最近变化时间生成 */
+    const notes = [];
+    const tsOf = (id) => {
+      const s = this._hass.states[id];
+      const t = s && (s.last_changed || s.last_updated);
+      const d = t ? new Date(t) : null;
+      return d && !isNaN(d) ? d : new Date();
+    };
+    const hmOf = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    DEVICE_SLOTS.filter((sl) => sl.key === 'fridge').forEach((sl) => {
+      (sl.doors || []).forEach((did) => {
+        const s = this._hass.states[did];
+        if (s && s.state === 'on') notes.push({ t: tsOf(did), i: 'mdi:fridge-alert', c: '#ff9a5a', x: '冰箱门未关', g: '安防', gc: 'sec' });
+      });
+    });
+    climAll.forEach((id) => {
+      const s = this._hass.states[id];
+      if (s && s.state !== 'off') {
+        const nm = (areas.find((a) => a.id === areaOfClim[id]) || {}).name || '空调';
+        const tt = s.attributes && s.attributes.temperature != null ? ' · ' + Math.round(s.attributes.temperature) + '°C' : '';
+        notes.push({ t: tsOf(id), i: 'mdi:snowflake', c: '#6fc4ff', x: nm + '空调运行中' + tt, g: '设备', gc: 'dev' });
+      }
+    });
+    if (wx0 && wx0.aqi && Number(wx0.aqi) > 100) {
+      notes.push({ t: new Date(), i: 'mdi:weather-hazy', c: '#ffd08a', x: '室外空气' + (wx0.aqiLevel || '轻度污染') + ' · AQI ' + wx0.aqi, g: '环境', gc: 'env' });
+    }
+    if (bal && !isNaN(parseFloat(bal.state)) && parseFloat(bal.state) < 100) {
+      notes.push({ t: tsOf(bal.entity_id), i: 'mdi:wallet-outline', c: '#ffd08a', x: '电费余额 ' + bal.state + ' 元，注意续费', g: '能源', gc: 'en' });
+    }
+    if (day && day.state && !isNaN(parseFloat(day.state))) {
+      notes.push({ t: tsOf(day.entity_id), i: 'mdi:lightning-bolt-outline', c: '#7fe3b0', x: '今日用电 ' + day.state + ' kWh', g: '能源', gc: 'en' });
+    }
+    if (onIds.length) {
+      notes.push({ t: new Date(), i: 'mdi:lightbulb-on-outline', c: '#6fc4ff', x: onIds.length + ' 盏灯正在亮着', g: '设备', gc: 'dev' });
+    }
+    if (curOpen) {
+      notes.push({ t: new Date(), i: 'mdi:curtains', c: '#6fc4ff', x: curOpen + ' 组窗帘处于打开状态', g: '设备', gc: 'dev' });
+    }
+    const offN = totStates.length - liveStates.length;
+    if (offN > 0) {
+      notes.push({ t: new Date(), i: 'mdi:lan-disconnect', c: '#ff9a9a', x: offN + ' 个实体离线', g: '系统', gc: 'sec' });
+    }
+    notes.sort((a, b) => b.t - a.t);
+    const nTop = notes.slice(0, 5);
+    root.querySelector('.notis').innerHTML = nTop.length
+      ? nTop.map((n) => `<div class="nt"><span class="ntt">${hmOf(n.t)}</span><ha-icon class="nti" icon="${n.i}" style="color:${n.c}"></ha-icon><span class="ntx">${n.x}</span><span class="ntg ${n.gc}">${n.g}</span></div>`).join('')
+      : '<div class="empty">暂无通知 · 一切正常</div>';
+    root.querySelector('.nt-n').textContent = nTop.length ? nTop.length + ' 条' : '';
 
     /* 灯光 · 按房间汇总已并入「空间」卡，单独列表已删除 */
     root.querySelector('.ac-on').textContent = `开 ${climOn.length}/${clim.length}`;
