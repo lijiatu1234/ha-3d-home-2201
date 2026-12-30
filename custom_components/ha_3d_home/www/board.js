@@ -393,6 +393,130 @@ const CSS = `
   .tiles{grid-template-columns:repeat(4,1fr);}
   .devs{grid-template-columns:repeat(4,minmax(0,1fr));}
 }
+
+/* ===== v5 赛博深蓝 · 环形仪表 · 中置平面图 ===== */
+.board{
+  background:
+    radial-gradient(95% 70% at 50% -16%,rgba(28,96,196,.30),transparent 66%),
+    radial-gradient(70% 60% at 102% 104%,rgba(20,80,160,.16),transparent 62%),
+    linear-gradient(180deg,#040a14 0%,#05101f 52%,#03070e 100%) !important;
+}
+.board::before{opacity:.6 !important;
+  background-image:linear-gradient(rgba(92,164,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(92,164,255,.06) 1px,transparent 1px) !important;
+  background-size:38px 38px !important;}
+.board::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg,transparent,rgba(96,180,255,.8),transparent);opacity:.65;}
+.card{
+  border:1px solid rgba(86,152,255,.26) !important;border-radius:11px !important;position:relative;
+  background:linear-gradient(165deg,rgba(10,24,44,.92),rgba(5,12,24,.95)) !important;
+  box-shadow:0 8px 20px rgba(0,0,0,.5),inset 0 0 26px rgba(52,124,224,.07) !important;
+}
+.card::before{content:"";position:absolute;left:9px;right:9px;top:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(120,190,255,.6),transparent);}
+.dev::before,.rm::before,.pw::before,.ac::before,.crow::before{display:none !important;}
+.card ha-icon{color:#6fc4ff !important;filter:drop-shadow(0 0 7px rgba(80,170,255,.45));}
+.dev.on ha-icon,.ac.on ha-icon,.dev.warn ha-icon{color:#ffc266 !important;filter:drop-shadow(0 0 10px rgba(255,170,60,.6));}
+.rttl s{background:linear-gradient(#63c2ff,#1f5fd0) !important;box-shadow:0 0 8px rgba(90,180,255,.7);}
+.rttl{color:#7fa6d4 !important;letter-spacing:1.2px !important;}
+
+/* 顶部环形仪表 */
+.head{gap:12px !important;align-items:center !important;}
+.greet{flex:1 1 auto;}
+.hrings{display:flex;gap:14px;align-items:center;}
+.hr{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.hr em{font-style:normal;font-size:8.5px;letter-spacing:1.4px;color:#6c8dbb;}
+.ring{--p:0;--c:#3f8cff;width:50px;height:50px;border-radius:50%;position:relative;display:grid;place-items:center;
+  background:conic-gradient(from -90deg,var(--c) calc(var(--p) * 1%),rgba(78,132,205,.14) 0);
+  box-shadow:0 0 16px rgba(60,140,255,.3);}
+.ring::after{content:"";position:absolute;inset:5px;border-radius:50%;
+  background:radial-gradient(circle at 50% 28%,#0e2138,#040b16);box-shadow:inset 0 0 10px rgba(60,150,255,.3);}
+.ring b{position:relative;z-index:1;font-size:10.5px;font-weight:700;color:#dcecff;font-variant-numeric:tabular-nums;}
+.clock b{color:#eaf6ff !important;text-shadow:0 0 26px rgba(70,150,255,.65) !important;}
+.clock i{color:#5aa8ff !important;}
+.hstat{background:rgba(30,70,130,.22) !important;border-color:rgba(86,152,255,.2) !important;}
+
+/* 三列：左设备 / 中平面图 / 右窗帘空间 */
+.body{grid-template-columns:.9fr 1.46fr .92fr !important;}
+.col{gap:8px !important;}
+
+/* 中列平面图 */
+.ph{flex:1 1 auto;min-height:190px;border:1px solid rgba(96,170,255,.34) !important;border-style:solid !important;
+  overflow:hidden;background:radial-gradient(circle at 50% 42%,rgba(44,110,210,.18),transparent 62%),rgba(6,16,30,.72) !important;}
+.ph::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(96,170,255,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(96,170,255,.075) 1px,transparent 1px);
+  background-size:24px 24px;}
+.ph ha-icon{--mdc-icon-size:40px !important;color:#5fb6ff !important;position:relative;z-index:1;
+  filter:drop-shadow(0 0 16px rgba(70,160,255,.75));}
+.ph b,.ph small{position:relative;z-index:1;}
+.ph b{font-size:13px !important;color:#d6ebff !important;}
+
+/* 天气迷你卡（点开出二级详情） */
+.card.wx{cursor:pointer;padding:0 !important;}
+.card.wx:hover{border-color:rgba(120,195,255,.5) !important;}
+.wxmini{display:flex;align-items:center;gap:10px;padding:9px 11px 5px;}
+.wxmini .wic{--mdc-icon-size:34px !important;}
+.wxmini .wxi{flex:1;min-width:0;}
+.wxmini .wxcnd{font-size:14px !important;font-weight:650;color:#eaf4ff;}
+.wxmini .wxloc{font-size:8.5px !important;color:#6f8dbb;margin-top:2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.wxmini .wxt{margin-left:auto;text-align:right;line-height:1;}
+.wxmini .wxt b{font-size:26px;font-weight:700;color:#f2f9ff;letter-spacing:.5px;font-variant-numeric:tabular-nums;}
+.wxmini .wxt small{font-size:10px;color:#8fb2dd;margin-left:2px;}
+.wxmini .wxt em{display:block;font-style:normal;font-size:8.5px;color:#7d97b9;margin-top:5px;}
+.wxm-m{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 10px;padding:5px 11px 6px;
+  border-top:1px solid rgba(96,160,255,.14);}
+.wxm-m .wxm-i{display:flex;align-items:center;gap:4px;font-size:8.5px;color:#6f8dbb;white-space:nowrap;}
+.wxm-m .wxm-i b{margin-left:auto;font-size:9.5px;color:#cfe6ff;font-weight:600;}
+.wxmore{padding:0 11px 8px;font-size:8.5px;color:#5d8ec4;display:flex;justify-content:space-between;gap:6px;}
+.wxmore span:last-child{color:#6fb4ff;flex:0 0 auto;}
+
+/* 电源 / 空调 / 窗帘 / 空间 细节增强 */
+.pw .pk ha-icon{color:#7fd0ff !important;}
+.pw .pv{color:#eaf5ff !important;}
+.pw.big .pv{color:#ffd27a !important;}
+.crow{border-color:rgba(86,152,255,.16) !important;background:rgba(20,44,80,.45) !important;}
+.crow .cn{color:#d3e6fb !important;}
+.crow .cb{border-color:rgba(110,180,255,.34) !important;background:rgba(52,118,220,.18) !important;color:#d6ebff !important;}
+.crow .cb.cs{background:rgba(255,214,120,.1) !important;border-color:rgba(255,214,120,.28) !important;color:#ffd88a !important;}
+.crow .cb.cl{background:rgba(255,255,255,.05) !important;border-color:rgba(120,160,210,.2) !important;color:#9db4d4 !important;}
+.rm{border-color:rgba(86,152,255,.18) !important;background:linear-gradient(165deg,rgba(12,28,50,.85),rgba(6,14,26,.92)) !important;}
+.rm .rmn{color:#d9e9fb !important;}
+.rm .rml{color:#8fb6e6 !important;}
+.rm .rmt{color:#6f8dbb !important;}
+.rm:hover{border-color:rgba(120,195,255,.55) !important;box-shadow:0 0 14px rgba(60,140,255,.28) !important;}
+.btn{background:rgba(40,96,180,.18) !important;border-color:rgba(96,170,255,.32) !important;color:#dcf0ff !important;}
+.btn:hover{background:rgba(60,130,230,.32) !important;box-shadow:0 0 14px rgba(60,140,255,.35);}
+.btn.warm{background:linear-gradient(135deg,rgba(255,171,77,.22),rgba(255,140,60,.12)) !important;
+  border-color:rgba(255,180,90,.42) !important;color:#ffe4c1 !important;}
+
+/* 二级面板：赛博深蓝 */
+.spanel{border-color:rgba(100,175,255,.34) !important;
+  background:linear-gradient(160deg,#081a2e,#040c18) !important;
+  box-shadow:0 0 0 1px rgba(90,160,255,.14),0 30px 70px rgba(0,0,0,.62),inset 0 0 44px rgba(50,130,230,.1) !important;}
+.spanel .sh h4{color:#eaf5ff !important;}
+.spanel .sh .sx{background:rgba(60,130,230,.18) !important;color:#bcd9ff !important;}
+.srow{background:rgba(24,52,92,.5) !important;border-color:rgba(86,152,255,.18) !important;}
+.srow .rn{color:#dbeafb !important;}
+.srow .go{background:rgba(52,118,220,.18) !important;border-color:rgba(110,180,255,.34) !important;color:#d6ebff !important;}
+.srow .ch .go.on{background:rgba(90,170,255,.32) !important;box-shadow:0 0 12px rgba(70,150,255,.4) inset;}
+/* 面板里的天气详情 */
+.spanel .wx{background:none !important;border:none !important;box-shadow:none !important;padding:0 !important;cursor:default;}
+.spanel .wxtop{padding:0 0 6px !important;gap:12px !important;}
+.spanel .wic{--mdc-icon-size:44px !important;}
+.spanel .wxcnd{font-size:17px !important;color:#eef6ff !important;}
+.spanel .wxloc{font-size:10px !important;color:#7f9dc4 !important;}
+.spanel .wxtemp{font-size:30px !important;color:#f4faff !important;}
+.spanel .wxsug{padding:4px 0 8px !important;gap:5px !important;}
+.spanel .wxsug .s{font-size:11px !important;}
+.spanel .wxmet{grid-template-columns:repeat(3,1fr) !important;padding:9px 0 !important;border-top:1px solid rgba(96,160,255,.16) !important;}
+.spanel .wxmet .m{font-size:10px !important;}
+.spanel .wxmet .m ha-icon{display:inline-flex !important;--mdc-icon-size:13px !important;}
+.spanel .wxmet .m b{font-size:11px !important;}
+.spanel .wxdays .d{border-right:1px solid rgba(96,160,255,.12) !important;}
+.spanel .wxdays .dw{font-size:10.5px !important;}
+.spanel .wxdays .dh{font-size:12px !important;}
+.spanel .wxdays .dl{font-size:10.5px !important;}
+.spanel .wxlink{font-size:10px !important;padding:8px 0 0 !important;}
 `;
 
 class Xiaoboard extends HTMLElement {
@@ -581,14 +705,18 @@ class Xiaoboard extends HTMLElement {
   _wx() {
     const h = this._hass;
     if (!h) return null;
-    /* 优先 Windy 风场（Open-Meteo / ECMWF+GFS） */
+    const xc = h.states['sensor.xiaomi_weather_condition'];
+    const xt = h.states['sensor.xiaomi_weather_temperature'];
+    const xOk = xc && xc.state !== 'unavailable' && xc.state !== 'unknown'
+      && xt && xt.state !== 'unavailable' && xt.state !== 'unknown';
+    /* 备用风场：Windy 同源（Open-Meteo / ECMWF+GFS），小米天气不可用时接管 */
     const gw = (k) => {
       const st = h.states['sensor.windy_weather_' + k];
       return st && st.state !== 'unavailable' && st.state !== 'unknown' ? st : null;
     };
     const wcond = gw('condition');
     const wtemp = gw('temperature');
-    if (wcond && wtemp) {
+    if (!xOk && wcond && wtemp) {
       const wwind = gw('wind_speed');
       const wa = (wwind && wwind.attributes) || {};
       const aqi = gw('aqi');
@@ -716,33 +844,33 @@ class Xiaoboard extends HTMLElement {
       <div class="board">
         <div class="head">
           <div class="greet"><div class="hn">潘潘和俊儿的家</div><div class="g1"></div><div class="g2"></div></div>
-          <div class="clock"><b>--:--</b><i>:--</i></div>
-          <div class="hstats">
-            <div class="hstat"><em>灯光</em><b class="s-lights">-</b></div>
-            <div class="hstat"><em>设备</em><b class="s-devs">-</b></div>
-            <div class="hstat"><em>状态</em><b class="live"><s></s>在线</b></div>
+          <div class="hrings">
+            <div class="hr"><div class="ring r-lights" style="--c:#3f8cff"><b class="s-lights">-</b></div><em>灯光</em></div>
+            <div class="hr"><div class="ring r-devp" style="--c:#2fe0c0"><b class="s-devp">-</b></div><em>在线率</em></div>
+            <div class="hr"><div class="ring r-ac" style="--c:#ffb14d"><b class="s-ac">-</b></div><em>空调</em></div>
           </div>
+          <div class="clock"><b>--:--</b><i>:--</i></div>
         </div>
         <div class="body">
           <div class="col">
             <div class="rttl"><s></s>常用设备<b class="n-devs"></b></div>
             <section class="card"><div class="devs"></div></section>
-            <div class="rttl"><s></s>天气 · Windy<b class="wx-upd"></b></div>
-            <section class="card wx"></section>
-          </div>
-          <div class="col">
-            <div class="rttl"><s></s>电费 · 国家电网<b class="sg-kwh"></b></div>
-            <section class="card"><div class="power"></div></section>
             <div class="rttl"><s></s>空调<b class="ac-on"></b></div>
             <section class="card"><div class="acs"></div></section>
-            <div class="rttl"><s></s>平面图<b>待接入</b></div>
+          </div>
+          <div class="col center">
+            <div class="rttl"><s></s>户型平面图<b>预留</b></div>
             <section class="card ph">
               <ha-icon icon="mdi:floor-plan"></ha-icon>
               <b>户型平面图 · 预留</b>
               <small>模型做好后放这里</small>
             </section>
+            <div class="rttl"><s></s>电费 · 国家电网<b class="sg-kwh"></b></div>
+            <section class="card"><div class="power"></div></section>
           </div>
           <div class="col">
+            <div class="rttl"><s></s>天气 · 小米天气<b>详情</b></div>
+            <section class="card wx"></section>
             <div class="rttl"><s></s>窗帘 / 窗纱<b class="cv-n"></b></div>
             <section class="card"><div class="curs"></div></section>
             <div class="rttl"><s></s>空间<b>点房间开灯</b></div>
@@ -809,6 +937,10 @@ class Xiaoboard extends HTMLElement {
       this._sheet = { k: 'ac', id: c.dataset.id };
       this._paintSheet();
     });
+    root.querySelector('.wx').addEventListener('click', () => {
+      this._sheet = { k: 'wx' };
+      this._paintSheet();
+    });
     const sheetEl = root.querySelector('.sheet');
     sheetEl.addEventListener('click', (e) => {
       if (e.target.closest('.sx') || e.target === sheetEl) {
@@ -845,6 +977,10 @@ class Xiaoboard extends HTMLElement {
     if (kind === 'ac') {
       const st = this._hass.states[s.id];
       return ((st && st.attributes && st.attributes.friendly_name) || '空调') + ' · 控制';
+    }
+    if (kind === 'wx') {
+      const wx = this._wx();
+      return '天气 · ' + ((wx && wx.src) || '小米天气');
     }
     const m = { covers: '全屋窗帘 · 按房间', vacuum: '扫地机器人' };
     return m[kind] || '';
@@ -935,6 +1071,12 @@ class Xiaoboard extends HTMLElement {
     if (!this._sheet) { sh.classList.remove('open'); return; }
     sh.classList.add('open');
     sh.querySelector('.sht').textContent = this._sheetTitle();
+    if (this._sheetKind() === 'wx') {
+      sh.querySelector('.sb').innerHTML = this._wxFull();
+      sh.querySelector('.sfoot').innerHTML = '';
+      sh.querySelector('.sn').style.display = 'none';
+      return;
+    }
     const rows = this._sheetRows();
     sh.querySelector('.sb').innerHTML = rows.map((r) => (r.chips
       ? `<div class="srow"><span class="rn">${r.room}</span><span class="ch">`
@@ -1115,7 +1257,26 @@ class Xiaoboard extends HTMLElement {
     const onIds = this._on(allIds);
 
     root.querySelector('.s-lights').textContent = `${onIds.length}/${allIds.length}`;
-    root.querySelector('.s-devs').textContent = Object.values(this._hass.devices || {}).length;
+    /* 顶部三个环形仪表：灯光开启率 / 设备在线率 / 空调开启率 */
+    const totStates = Object.keys(this._hass.states || {});
+    const liveStates = totStates.filter((id) => {
+      const st = this._hass.states[id];
+      return st && st.state !== 'unavailable' && st.state !== 'unknown';
+    });
+    const devPct = totStates.length ? (liveStates.length / totStates.length) * 100 : 0;
+    const ringSet = (sel, pct) => {
+      const el = root.querySelector(sel);
+      if (el) el.style.setProperty('--p', String(Math.max(0, Math.min(100, Math.round(pct)))));
+    };
+    ringSet('.r-lights', allIds.length ? (onIds.length / allIds.length) * 100 : 0);
+    ringSet('.r-devp', devPct);
+    const rDevp = root.querySelector('.s-devp');
+    if (rDevp) rDevp.textContent = Math.round(devPct) + '%';
+    const climAll0 = Object.keys(this._hass.states).filter((id) => id.startsWith('climate.'));
+    const climOn0 = climAll0.filter((id) => this._hass.states[id].state !== 'off');
+    const rAc = root.querySelector('.s-ac');
+    if (rAc) rAc.textContent = `${climOn0.length}/${climAll0.length}`;
+    ringSet('.r-ac', climAll0.length ? (climOn0.length / climAll0.length) * 100 : 0);
     this._paintClock();
 
     /* 快捷场景（磁贴已按本轮要求移除，仅留变量供统计） */
@@ -1200,101 +1361,10 @@ class Xiaoboard extends HTMLElement {
         <div class="ds">${txt}</div></div>`;
     }).join('');
 
-    /* 天气 · 小米（参考卡片式：大图标 + 温度 + 建议 + 指标 + 五日预报） */
+    /* 天气 · 小米天气（迷你卡，点开二级详情） */
     const wx = this._wx();
-    const wicon = (txt) => {
-      for (const [re, ic] of WX_ICON) if (re.test(txt || '')) return ic;
-      return 'mdi:weather-partly-cloudy';
-    };
-    const wcolor = (txt) => {
-      if (/晴/.test(txt || '')) return '#ffcb52';
-      if (/雪|冰雹/.test(txt || '')) return '#cfe6ff';
-      if (/雨|雷/.test(txt || '')) return '#5f9dff';
-      if (/雾|霾|沙尘|浮尘|扬沙/.test(txt || '')) return '#b0c0cf';
-      return '#9fb6d6';
-    };
-    if (wx) {
-      const hours = wx.hours || [];
-      const isWet = (t) => /雨|雷|雪/.test(t || '');
-      const nextWet = hours.find((h, i) => i > 0 && i <= 6 && isWet(h.wx));
-      let tip1 = '未来 6 小时无降水';
-      if (isWet(wx.cond)) {
-        tip1 = nextWet && nextWet.wx !== wx.cond ? `当前${wx.cond}，${nextWet.t} 前后转${nextWet.wx}` : `当前${wx.cond}，短时内仍将持续`;
-      } else if (nextWet) {
-        tip1 = `${nextWet.t} 前后转${nextWet.wx}，出门带把伞`;
-      } else if (hours.length) {
-        const far = hours.find((h) => isWet(h.wx));
-        if (far) tip1 = `未来 6 小时无降水，${far.t} 之后可能转${far.wx}`;
-      }
-      const feel = wx.feel ? Number(wx.feel.state) : Number(wx.temp);
-      let tip2 = '气温舒适，正常穿着即可';
-      if (!isNaN(feel)) {
-        if (feel >= 28) tip2 = '适合穿短袖、短裤等夏季服装';
-        else if (feel >= 21) tip2 = '短袖或薄长袖都合适';
-        else if (feel >= 14) tip2 = '建议薄外套、衬衫或卫衣';
-        else if (feel >= 7) tip2 = '建议厚外套、加绒卫衣';
-        else if (feel >= 0) tip2 = '建议棉服、毛衣，注意保暖';
-        else tip2 = '羽绒服、围巾手套，注意防寒';
-      }
-      const uv = wx.uv && wx.uv.state != null && !isNaN(Number(wx.uv.state)) ? Number(wx.uv.state) : null;
-      if (uv != null && uv >= 6) tip2 += '；紫外线较强，注意防晒';
-      if (wx.aqiLevel && /污染/.test(wx.aqiLevel)) tip2 += '；空气较差，建议关窗';
-
-      const days = (wx.fc || []).slice(0, 5);
-      const num = (v) => (v == null || v === '' || isNaN(Number(v)) ? null : String(Number(v)));
-      const wdName = (ds) => {
-        const d = new Date((ds || '') + 'T00:00:00');
-        return isNaN(d.getTime()) ? '' : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
-      };
-      const dayCells = days.map((d, i) => {
-        const label = i === 0 ? '今天' : i === 1 ? '明天' : (wdName(d.date) || '');
-        const md = d.date ? d.date.slice(5).replace('-', '/') : '';
-        const hi = num(d.high), lo = num(d.low);
-        const pop = num(d.pop);
-        return `<div class="d"><div class="dw">${label}</div><div class="dd">${md}</div>
-          <ha-icon icon="${wicon(d.day)}" style="color:${wcolor(d.day)}"></ha-icon>
-          <div class="dh">${hi != null ? hi + '°C' : '--'}</div>
-          <div class="dl">${lo != null ? lo + '°C' : '--'}</div>
-          <div class="dp">${pop != null ? pop + 'mm' : '--'}</div></div>`;
-      }).join('');
-      const met = (icon, k, v) => `<div class="m"><ha-icon icon="${icon}"></ha-icon>${k}<b>${v}</b></div>`;
-      const windTxt = wx.windy
-        ? (wx.bearingTxt ? wx.bearingTxt + ' ' : '') + (isNaN(Number(wx.wind.state)) ? wx.wind.state : Math.round(Number(wx.wind.state))) + ' km/h'
-        : '--';
-      const gustTxt = wx.gust && !isNaN(Number(wx.gust.state)) ? Math.round(Number(wx.gust.state)) + ' km/h' : '--';
-      const metWind = wx.windy
-        ? met('mdi:weather-windy-variant', '阵风', gustTxt)
-        : met('mdi:eye-outline', '能见度', wx.vis ? Math.round(wx.vis.state) + ' km' : '--');
-      const foot3 = wx.windy
-        ? `云量 ${wx.cloud && !isNaN(Number(wx.cloud.state)) ? Math.round(Number(wx.cloud.state)) + '%' : '--'}`
-        : `紫外线 ${uv != null ? uv : '--'}`;
-
-      root.querySelector('.wx').innerHTML = `
-        <div class="wxtop">
-          <ha-icon class="wic" icon="${wicon(wx.cond)}" style="color:${wcolor(wx.cond)}"></ha-icon>
-          <div class="wxinfo"><div class="wxcnd">${wx.cond}</div><div class="wxloc">${wx.loc || ''} · ${wx.src}</div></div>
-          <div class="wxbig"><div class="wxtemp">${wx.temp}<small>°C</small></div>
-            <div class="wxhum">${wx.hum ? Math.round(wx.hum.state) + '%' : '--'}</div></div>
-        </div>
-        <div class="wxsug">
-          <div class="s"><ha-icon icon="mdi:weather-pouring"></ha-icon>${tip1}</div>
-          <div class="s"><ha-icon icon="mdi:tshirt-crew-outline"></ha-icon>${tip2}</div>
-        </div>
-        <div class="wxmet">
-          ${met('mdi:water-percent', '湿度', wx.hum ? Math.round(wx.hum.state) + '%' : '--')}
-          ${met('mdi:gauge', '气压', wx.press ? wx.press.state + ' hPa' : '--')}
-          ${met('mdi:weather-windy', '风速', windTxt)}
-          ${metWind}
-          ${met('mdi:weather-sunset-up', '日出', wx.sunrise ? wx.sunrise.state : '--')}
-          ${met('mdi:weather-sunset-down', '日落', wx.sunset ? wx.sunset.state : '--')}
-        </div>
-        <div class="wxdays">${dayCells}</div>
-        <div class="wxlink"><span>雷达 <a href="https://www.windy.com/30.310/112.250?radar,30.310,112.250,7" target="_blank" rel="noreferrer">Windy</a></span>
-          <span>${wx.aqi ? 'AQI ' + wx.aqi + ' ' + wx.aqiLevel : 'AQI --'}</span>
-          <span>${foot3}</span></div>`;
-    } else {
-      root.querySelector('.wx').innerHTML = '<div class="empty" style="grid-column:span 2">未接入天气</div>';
-    }
+    if (wx) this._paintWx(wx);
+    else root.querySelector('.wx').innerHTML = '<div class="empty">未接入天气</div>';
 
     /* 电费 · 国家电网（只取当前可用户号） */
     const base = this._sgBase();
@@ -1409,6 +1479,127 @@ class Xiaoboard extends HTMLElement {
     this._paintFootArm();
 
     this._paintSheet();
+  }
+
+  /* ---------------- 天气渲染 ---------------- */
+  _wxModel(wx) {
+    const wicon = (txt) => {
+      for (const [re, ic] of WX_ICON) if (re.test(txt || '')) return ic;
+      return 'mdi:weather-partly-cloudy';
+    };
+    const wcolor = (txt) => {
+      if (/晴/.test(txt || '')) return '#ffcb52';
+      if (/雪|冰雹/.test(txt || '')) return '#cfe6ff';
+      if (/雨|雷/.test(txt || '')) return '#5f9dff';
+      if (/雾|霾|沙尘|浮尘|扬沙/.test(txt || '')) return '#b0c0cf';
+      return '#9fb6d6';
+    };
+    const hours = wx.hours || [];
+    const isWet = (t) => /雨|雷|雪/.test(t || '');
+    const nextWet = hours.find((hh, i) => i > 0 && i <= 6 && isWet(hh.wx));
+    let tip1 = '未来 6 小时无降水';
+    if (isWet(wx.cond)) {
+      tip1 = nextWet && nextWet.wx !== wx.cond ? `当前${wx.cond}，${nextWet.t} 前后转${nextWet.wx}` : `当前${wx.cond}，短时内仍将持续`;
+    } else if (nextWet) {
+      tip1 = `${nextWet.t} 前后转${nextWet.wx}，出门带把伞`;
+    } else if (hours.length) {
+      const far = hours.find((hh) => isWet(hh.wx));
+      if (far) tip1 = `未来 6 小时无降水，${far.t} 之后可能转${far.wx}`;
+    }
+    const feel = wx.feel ? Number(wx.feel.state) : Number(wx.temp);
+    let tip2 = '气温舒适，正常穿着即可';
+    if (!isNaN(feel)) {
+      if (feel >= 28) tip2 = '适合穿短袖、短裤等夏季服装';
+      else if (feel >= 21) tip2 = '短袖或薄长袖都合适';
+      else if (feel >= 14) tip2 = '建议薄外套、衬衫或卫衣';
+      else if (feel >= 7) tip2 = '建议厚外套、加绒卫衣';
+      else if (feel >= 0) tip2 = '建议棉服、毛衣，注意保暖';
+      else tip2 = '羽绒服、围巾手套，注意防寒';
+    }
+    const uv = wx.uv && wx.uv.state != null && !isNaN(Number(wx.uv.state)) ? Number(wx.uv.state) : null;
+    if (uv != null && uv >= 6) tip2 += '；紫外线较强，注意防晒';
+    if (wx.aqiLevel && /污染/.test(wx.aqiLevel)) tip2 += '；空气较差，建议关窗';
+
+    const days = (wx.fc || []).slice(0, 5);
+    const num = (v) => (v == null || v === '' || isNaN(Number(v)) ? null : String(Number(v)));
+    const wdName = (ds) => {
+      const d = new Date((ds || '') + 'T00:00:00');
+      return isNaN(d.getTime()) ? '' : ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    };
+    const dayCells = days.map((d, i) => {
+      const label = i === 0 ? '今天' : i === 1 ? '明天' : (wdName(d.date) || '');
+      const md = d.date ? d.date.slice(5).replace('-', '/') : '';
+      const hi = num(d.high), lo = num(d.low);
+      const pop = num(d.pop);
+      return `<div class="d"><div class="dw">${label}</div><div class="dd">${md}</div>
+        <ha-icon icon="${wicon(d.day)}" style="color:${wcolor(d.day)}"></ha-icon>
+        <div class="dh">${hi != null ? hi + '°C' : '--'}</div>
+        <div class="dl">${lo != null ? lo + '°C' : '--'}</div>
+        <div class="dp">${pop != null ? pop + 'mm' : '--'}</div></div>`;
+    }).join('');
+    const met = (icon, k, v) => `<div class="m"><ha-icon icon="${icon}"></ha-icon>${k}<b>${v}</b></div>`;
+    const windTxt = wx.wind
+      ? (wx.windy ? (wx.bearingTxt ? wx.bearingTxt + ' ' : '') : '')
+        + (isNaN(Number(wx.wind.state)) ? wx.wind.state : Math.round(Number(wx.wind.state))) + ' km/h'
+      : '--';
+    const gustTxt = wx.gust && !isNaN(Number(wx.gust.state)) ? Math.round(Number(wx.gust.state)) + ' km/h' : '--';
+    const metWind = wx.windy
+      ? met('mdi:weather-windy-variant', '阵风', gustTxt)
+      : met('mdi:eye-outline', '能见度', wx.vis ? Math.round(Number(wx.vis.state)) + ' km' : '--');
+    const foot3 = wx.windy
+      ? `云量 ${wx.cloud && !isNaN(Number(wx.cloud.state)) ? Math.round(Number(wx.cloud.state)) + '%' : '--'}`
+      : `紫外线 ${uv != null ? uv : '--'}`;
+    return { wicon, wcolor, tip1, tip2, uv, dayCells, met, windTxt, metWind, foot3 };
+  }
+
+  _paintWx(wx) {
+    const root = this.shadowRoot;
+    const m = this._wxModel(wx);
+    const hum = wx.hum && !isNaN(parseFloat(wx.hum.state)) ? Math.round(parseFloat(wx.hum.state)) + '%' : '--';
+    const feelTxt = wx.feel && !isNaN(parseFloat(wx.feel.state)) ? Math.round(parseFloat(wx.feel.state)) + '°C' : '--';
+    const aq = wx.aqi ? wx.aqi + ' ' + (wx.aqiLevel || '') : '--';
+    root.querySelector('.wx').innerHTML = `
+      <div class="wxmini">
+        <ha-icon class="wic" icon="${m.wicon(wx.cond)}" style="color:${m.wcolor(wx.cond)}"></ha-icon>
+        <div class="wxi"><div class="wxcnd">${wx.cond}</div><div class="wxloc">${wx.loc || ''} · ${wx.src}</div></div>
+        <div class="wxt"><b>${wx.temp}</b><small>°C</small><em>湿度 ${hum}</em></div>
+      </div>
+      <div class="wxm-m">
+        <span class="wxm-i">风速<b>${m.windTxt}</b></span>
+        <span class="wxm-i">体感<b>${feelTxt}</b></span>
+        <span class="wxm-i">气压<b>${wx.press ? wx.press.state + ' hPa' : '--'}</b></span>
+        <span class="wxm-i">空气<b>${aq}</b></span>
+      </div>
+      <div class="wxmore"><span>${m.tip1}</span><span>详情 ›</span></div>`;
+  }
+
+  _wxFull() {
+    const wx = this._wx();
+    if (!wx) return '<div class="empty">未接入天气</div>';
+    const m = this._wxModel(wx);
+    const hum = wx.hum && !isNaN(parseFloat(wx.hum.state)) ? Math.round(parseFloat(wx.hum.state)) + '%' : '--';
+    return `
+      <div class="wxtop">
+        <ha-icon class="wic" icon="${m.wicon(wx.cond)}" style="color:${m.wcolor(wx.cond)}"></ha-icon>
+        <div class="wxinfo"><div class="wxcnd">${wx.cond}</div><div class="wxloc">${wx.loc || ''} · ${wx.src}</div></div>
+        <div class="wxbig"><div class="wxtemp">${wx.temp}<small>°C</small></div>
+          <div class="wxhum">${hum}</div></div>
+      </div>
+      <div class="wxsug">
+        <div class="s"><ha-icon icon="mdi:weather-pouring"></ha-icon>${m.tip1}</div>
+        <div class="s"><ha-icon icon="mdi:tshirt-crew-outline"></ha-icon>${m.tip2}</div>
+      </div>
+      <div class="wxmet">
+        ${m.met('mdi:water-percent', '湿度', hum)}
+        ${m.met('mdi:gauge', '气压', wx.press ? wx.press.state + ' hPa' : '--')}
+        ${m.met('mdi:weather-windy', '风速', m.windTxt)}
+        ${m.metWind}
+        ${m.met('mdi:weather-sunset-up', '日出', wx.sunrise ? wx.sunrise.state : '--')}
+        ${m.met('mdi:weather-sunset-down', '日落', wx.sunset ? wx.sunset.state : '--')}
+      </div>
+      <div class="wxdays">${m.dayCells}</div>
+      <div class="wxlink"><span>空气 ${wx.aqi ? wx.aqi + ' ' + wx.aqiLevel : '--'}</span>
+        <span>${m.foot3}</span></div>`;
   }
 
   /* 底部两键的两段式确认文案 */
