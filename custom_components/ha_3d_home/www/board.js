@@ -574,18 +574,23 @@ const CSS = `
 .board .rcol .nt .ntx{font-size:9px;}
 /* 右列变窄后磁贴/窗帘压缩，保证不挤掉文字 */
 .board .rcol .devs{gap:5px !important;}
-.board .rcol .dev{padding:5px 6px !important;gap:4px !important;}
-.board .rcol .dev .dv-ic{width:21px;height:21px;}
-.board .rcol .dev .dv-ic ha-icon{--mdc-icon-size:13px !important;}
-.board .rcol .dev .dn{font-size:10px !important;}
-.board .rcol .dev .ds{font-size:7.5px !important;}
-.board .rcol .dev .dv-sw{width:15px;height:9px;}
-.board .rcol .dev .dv-sw::after{width:5px;height:5px;}
-.board .rcol .dev.on .dv-sw::after{left:8px;}
+.board .rcol .dev{padding:4px 5px !important;gap:3px !important;}
+.board .rcol .dev .dv-ic{width:19px;height:19px;border-radius:6px;}
+.board .rcol .dev .dv-ic ha-icon{--mdc-icon-size:12px !important;}
+.board .rcol .dev .dn{font-size:9.5px !important;}
+.board .rcol .dev .ds{font-size:7px !important;}
+.board .rcol .dev .dv-sw{width:13px;height:8px;}
+.board .rcol .dev .dv-sw::after{width:4px;height:4px;top:1px;left:1px;}
+.board .rcol .dev.on .dv-sw::after{left:7px;}
 .board .rcol .crow{padding:4px 6px !important;gap:4px !important;}
 .board .rcol .crow .cn{font-size:9.5px !important;}
 .board .rcol .crow .cb{padding:2px 5px !important;font-size:8.5px !important;}
 .board .rcol .rttl b{font-size:9px;}
+.board .rcol .nt{gap:3px;}
+.board .rcol .nt .ntt{font-size:8px;}
+.board .rcol .nt .nti{--mdc-icon-size:11px !important;}
+.board .rcol .nt .ntx{font-size:8.5px;}
+.board .rcol .nt .ntg{font-size:7px;padding:1px 4px;}
 .col.center .ph{flex:1 1 auto !important;width:100%;min-height:0 !important;}
 .col.center .phimg{object-fit:contain;object-position:center;}
 .col.center .ntc{flex:0 0 auto !important;}
@@ -1784,10 +1789,10 @@ class Xiaoboard extends HTMLElement {
       }
     });
     if (wx0 && wx0.aqi && Number(wx0.aqi) > 100) {
-      notes.push({ t: new Date(), i: 'mdi:weather-hazy', c: '#ffd08a', x: '室外空气' + (wx0.aqiLevel || '轻度污染') + ' · AQI ' + wx0.aqi, g: '环境', gc: 'env' });
+      notes.push({ t: new Date(), i: 'mdi:weather-hazy', c: '#ffd08a', x: '室外' + (wx0.aqiLevel || '轻度污染') + ' AQI' + wx0.aqi, g: '环境', gc: 'env' });
     }
     if (bal && !isNaN(parseFloat(bal.state)) && parseFloat(bal.state) < 100) {
-      notes.push({ t: tsOf(bal.entity_id), i: 'mdi:wallet-outline', c: '#ffd08a', x: '电费余额 ' + bal.state + ' 元，注意续费', g: '能源', gc: 'en' });
+      notes.push({ t: tsOf(bal.entity_id), i: 'mdi:wallet-outline', c: '#ffd08a', x: '余额 ' + bal.state + ' 元，注意续费', g: '能源', gc: 'en' });
     }
     if (day && day.state && !isNaN(parseFloat(day.state))) {
       notes.push({ t: tsOf(day.entity_id), i: 'mdi:lightning-bolt-outline', c: '#7fe3b0', x: '今日用电 ' + day.state + ' kWh', g: '能源', gc: 'en' });
