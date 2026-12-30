@@ -640,8 +640,8 @@ const CSS = `
 .crow .cn{font-size:10px !important;}
 .crow .cv{font-size:8.5px !important;}
 .crow .cb{font-size:9px !important;padding:2px 6px !important;}
-/* 底部小卡条 */
-.strip{display:grid;grid-template-columns:1.05fr .8fr 1.9fr;gap:8px;flex:0 0 auto;}
+/* 底部两卡条（天气已移入左列） */
+.strip{display:grid;grid-template-columns:1.25fr 1fr;gap:8px;flex:0 0 auto;}
 .strip>section{padding:8px 10px !important;}
 .strip .ring{width:42px;height:42px;flex:0 0 auto;}
 .strip .ring b{font-size:9.5px;}
@@ -665,6 +665,35 @@ const CSS = `
 .strip .wxm-i b{font-size:9.5px;color:#e2f0ff;font-weight:650;}
 .strip .wxmore{padding-top:3px;font-size:8.5px;display:flex;gap:8px;}
 .strip .wxmore span:last-child{color:#6fc4ff;margin-left:auto;}
+
+/* 左列天气一级卡（完整信息，无二级） */
+.card.wxl{padding:8px 10px !important;cursor:default;}
+.wl{display:flex;flex-direction:column;gap:6px;}
+.wl-top{display:flex;align-items:center;gap:9px;}
+.wl-ic{--mdc-icon-size:34px !important;}
+.wl-mid{flex:1;min-width:0;}
+.wl-cond{font-size:14px;font-weight:650;color:#eaf4ff;line-height:1.15;}
+.wl-loc{font-size:8.5px;color:#6f8dbb;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wl-t{text-align:right;line-height:1;flex:0 0 auto;}
+.wl-t b{font-size:25px;font-weight:700;color:#f2f9ff;font-variant-numeric:tabular-nums;letter-spacing:.5px;}
+.wl-t small{font-size:10px;color:#8fb2dd;margin-left:1px;}
+.wl-t em{display:block;font-style:normal;font-size:8.5px;color:#7d97b9;margin-top:4px;}
+.wl-sug{display:flex;flex-direction:column;gap:2px;}
+.wl-sug span{display:flex;align-items:center;gap:4px;font-size:9px;color:#a9c4e0;line-height:1.45;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wl-sug ha-icon{--mdc-icon-size:11px !important;color:#6fc4ff;flex:0 0 auto;}
+.wl-met{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 6px;padding:5px 7px;border-radius:8px;
+  background:rgba(22,48,86,.45);border:1px solid rgba(86,152,255,.14);}
+.wl-met .m{display:flex;align-items:baseline;gap:3px;font-size:8.5px;color:#7f9dc4;white-space:nowrap;}
+.wl-met .m b{margin-left:auto;font-size:9px;color:#e2f0ff;font-weight:600;}
+.wl-days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;}
+.wl-days .d{display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 1px;border-radius:7px;
+  background:rgba(255,255,255,.035);}
+.wl-days .dw{font-size:8.5px;color:#9db8d8;}
+.wl-days .dd,.wl-days .dp{display:none;}
+.wl-days .d ha-icon{--mdc-icon-size:14px !important;}
+.wl-days .dh{font-size:8.5px;color:#e2f0ff;}
+.wl-days .dl{font-size:8px;color:#7f9dc4;}
 `;
 
 class Xiaoboard extends HTMLElement {
@@ -1005,8 +1034,10 @@ class Xiaoboard extends HTMLElement {
         </div>
         <div class="body">
           <div class="col lcol">
-            <div class="rttl"><s></s>环境总览<b>室内 / 室外</b></div>
+            <div class="rttl"><s></s>环境总览<b>室内</b></div>
             <section class="card"><div class="envs"></div></section>
+            <div class="rttl"><s></s>天气 · 小米天气<b class="wx-src"></b></div>
+            <section class="card wxl"></section>
             <div class="rttl"><s></s>能源 · 国家电网<b class="sg-kwh"></b></div>
             <section class="card"><div class="power"></div></section>
             <div class="rttl"><s></s>空调<b class="ac-on"></b></div>
@@ -1045,7 +1076,6 @@ class Xiaoboard extends HTMLElement {
             <div class="ring r-devp" style="--c:#2fe0c0"><b class="s-devp">-</b></div>
             <div class="sumt"><em>设备在线率</em><small class="dsum">--</small></div>
           </section>
-          <section class="card wx"></section>
         </div>
         <div class="sheet"><div class="spanel"><div class="sh"><h4 class="sht"></h4><span class="sx">✕</span></div>
           <div class="sb"></div>
@@ -1101,10 +1131,7 @@ class Xiaoboard extends HTMLElement {
       this._sheet = { k: 'ac', id: c.dataset.id };
       this._paintSheet();
     });
-    root.querySelector('.wx').addEventListener('click', () => {
-      this._sheet = { k: 'wx' };
-      this._paintSheet();
-    });
+    root.querySelector('.wxl').addEventListener('click', () => {});
     const sheetEl = root.querySelector('.sheet');
     sheetEl.addEventListener('click', (e) => {
       if (e.target.closest('.sx') || e.target === sheetEl) {
@@ -1603,10 +1630,12 @@ class Xiaoboard extends HTMLElement {
         <span class="dv-sw${on ? ' on' : ''}"></span></div>`;
     }).join('');
 
-    /* 天气 · 小米天气（迷你卡，点开二级详情） */
+    /* 天气 · 左侧一级卡（完整信息直接展示，不做二级） */
     const wx = this._wx();
     if (wx) this._paintWx(wx);
-    else root.querySelector('.wx').innerHTML = '<div class="empty">未接入天气</div>';
+    else root.querySelector('.wxl').innerHTML = '<div class="empty">未接入天气</div>';
+    const wsrc = root.querySelector('.wx-src');
+    if (wsrc) wsrc.textContent = wx ? (wx.src || '小米天气') : '';
 
     /* 电费 · 国家电网（只取当前可用户号） */
     const base = this._sgBase();
@@ -1647,7 +1676,7 @@ class Xiaoboard extends HTMLElement {
       root.querySelector('.power').innerHTML = '<div class="empty" style="grid-column:span 2">未接入国家电网</div>';
     }
 
-    /* 环境总览：客厅（空调传感器）/ 餐厅（温湿度计）/ 室外 + 空气 */
+    /* 环境总览：客厅（空调传感器）/ 餐厅（温湿度计）；室外与空气归天气卡 */
     const AREA_SENSOR = {
       '客厅': { t: 'sensor.ke_ting_ke_ting_kong_diao_dang_qian_wen_du', h: 'sensor.ke_ting_ke_ting_kong_diao_shi_nei_shi_du' },
       '餐厅': { t: 'sensor.miaomiaoce_t9_512d_temperature', h: 'sensor.miaomiaoce_t9_512d_relative_humidity' },
@@ -1674,13 +1703,9 @@ class Xiaoboard extends HTMLElement {
     const lv = inOf('客厅');
     const dn = inOf('餐厅');
     const wx0 = this._wx();
-    const outT = wx0 && wx0.temp != null ? wx0.temp + '°' : '--';
-    const aqTxt = wx0 && wx0.aqi ? wx0.aqi : '--';
     root.querySelector('.envs').innerHTML = [
       envCell('mdi:sofa-outline', '客厅', lv.t, lv.h ? '湿度 ' + lv.h : (lv.ok ? '' : '空调传感器离线')),
       envCell('mdi:table-chair', '餐厅', dn.t, dn.h ? '湿度 ' + dn.h : (dn.ok ? '' : '温湿度计离线')),
-      envCell('mdi:weather-partly-cloudy', '室外', outT, wx0 ? wx0.cond : ''),
-      envCell('mdi:air-filter', '空气 AQI', aqTxt, wx0 ? (wx0.aqiLevel || '') : ''),
     ].join('');
 
     /* 窗帘 / 窗纱（右上） */
@@ -1858,19 +1883,30 @@ class Xiaoboard extends HTMLElement {
     const hum = wx.hum && !isNaN(parseFloat(wx.hum.state)) ? Math.round(parseFloat(wx.hum.state)) + '%' : '--';
     const feelTxt = wx.feel && !isNaN(parseFloat(wx.feel.state)) ? Math.round(parseFloat(wx.feel.state)) + '°C' : '--';
     const aq = wx.aqi ? wx.aqi + ' ' + (wx.aqiLevel || '') : '--';
-    root.querySelector('.wx').innerHTML = `
-      <div class="wxmini">
-        <ha-icon class="wic" icon="${m.wicon(wx.cond)}" style="color:${m.wcolor(wx.cond)}"></ha-icon>
-        <div class="wxi"><div class="wxcnd">${wx.cond}</div><div class="wxloc">${wx.loc || ''} · ${wx.src}</div></div>
-        <div class="wxt"><b>${wx.temp}</b><small>°C</small><em>湿度 ${hum}</em></div>
-      </div>
-      <div class="wxm-m">
-        <span class="wxm-i">风速<b>${m.windTxt}</b></span>
-        <span class="wxm-i">体感<b>${feelTxt}</b></span>
-        <span class="wxm-i">气压<b>${wx.press ? wx.press.state + ' hPa' : '--'}</b></span>
-        <span class="wxm-i">空气<b>${aq}</b></span>
-      </div>
-      <div class="wxmore"><span>${m.tip1}</span><span>详情 ›</span></div>`;
+    const press = wx.press && wx.press.state != null ? wx.press.state + ' hPa' : '--';
+    const uvTxt = m.uv != null ? String(m.uv) : '--';
+    const sunTxt = wx.sunrise ? String(wx.sunrise.state).slice(0, 5) : '--';
+    root.querySelector('.wxl').innerHTML = `
+      <div class="wl">
+        <div class="wl-top">
+          <ha-icon class="wl-ic" icon="${m.wicon(wx.cond)}" style="color:${m.wcolor(wx.cond)}"></ha-icon>
+          <div class="wl-mid"><div class="wl-cond">${wx.cond}</div><div class="wl-loc">${wx.loc || ''} · ${wx.src}</div></div>
+          <div class="wl-t"><b>${wx.temp}</b><small>°C</small><em>湿度 ${hum}</em></div>
+        </div>
+        <div class="wl-sug">
+          <span><ha-icon icon="mdi:weather-pouring"></ha-icon>${m.tip1}</span>
+          <span><ha-icon icon="mdi:tshirt-crew-outline"></ha-icon>${m.tip2}</span>
+        </div>
+        <div class="wl-met">
+          <div class="m">体感<b>${feelTxt}</b></div>
+          <div class="m">风速<b>${m.windTxt}</b></div>
+          <div class="m">气压<b>${press}</b></div>
+          <div class="m">空气<b>${aq}</b></div>
+          <div class="m">紫外线<b>${uvTxt}</b></div>
+          <div class="m">日出<b>${sunTxt}</b></div>
+        </div>
+        <div class="wl-days">${m.dayCells}</div>
+      </div>`;
   }
 
   _wxFull() {
