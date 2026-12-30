@@ -441,11 +441,11 @@ const CSS = `
 .board{padding:12px 14px !important;}
 
 /* 右列压缩，保证一页收得下 */
-.rooms{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:4px !important;}
-.rm{padding:3px 5px !important;border-radius:8px !important;}
-.rm .rmn{font-size:9px !important;gap:2px !important;}
-.rm .rmn ha-icon{--mdc-icon-size:10px !important;}
-.rm .rml,.rm .rmt{font-size:8px !important;line-height:1.35;}
+.rooms{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:4px !important;}
+.rm{padding:3px 6px !important;border-radius:8px !important;}
+.rm .rmn{font-size:9.5px !important;gap:3px !important;}
+.rm .rmn ha-icon{--mdc-icon-size:11px !important;}
+.rm .rml,.rm .rmt{font-size:8.5px !important;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .curs{gap:4px !important;}
 .crow{padding:4px 7px !important;}
 .crow .cn{font-size:10px !important;}
