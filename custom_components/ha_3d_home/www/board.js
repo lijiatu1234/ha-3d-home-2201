@@ -1036,7 +1036,7 @@ class Xiaoboard extends HTMLElement {
           <div class="col lcol">
             <div class="rttl"><s></s>环境总览<b>室内</b></div>
             <section class="card"><div class="envs"></div></section>
-            <div class="rttl"><s></s>天气 · 小米天气<b class="wx-src"></b></div>
+            <div class="rttl"><s></s>天气<b class="wx-src"></b></div>
             <section class="card wxl"></section>
             <div class="rttl"><s></s>能源 · 国家电网<b class="sg-kwh"></b></div>
             <section class="card"><div class="power"></div></section>
@@ -1841,7 +1841,6 @@ class Xiaoboard extends HTMLElement {
     }
     const uv = wx.uv && wx.uv.state != null && !isNaN(Number(wx.uv.state)) ? Number(wx.uv.state) : null;
     if (uv != null && uv >= 6) tip2 += '；紫外线较强，注意防晒';
-    if (wx.aqiLevel && /污染/.test(wx.aqiLevel)) tip2 += '；空气较差，建议关窗';
 
     const days = (wx.fc || []).slice(0, 5);
     const num = (v) => (v == null || v === '' || isNaN(Number(v)) ? null : String(Number(v)));
