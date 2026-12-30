@@ -587,6 +587,14 @@ const CSS = `
 .ph ha-icon{--mdc-icon-size:42px !important;opacity:.55;filter:drop-shadow(0 0 16px rgba(80,170,255,.6));}
 .ph b{font-size:13px !important;}
 .ph small{font-size:10px !important;}
+/* 平面图（蓝图版）铺满中列 */
+.ph{overflow:hidden !important;padding:6px !important;
+  background:radial-gradient(60% 60% at 50% 45%,rgba(22,70,140,.22),rgba(4,10,18,.92)) !important;}
+.phimg{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);
+  object-fit:contain;object-position:center;pointer-events:none;
+  filter:drop-shadow(0 0 14px rgba(72,164,255,.35)) saturate(1.05) contrast(1.05);}
+.phfall{display:none;flex-direction:column;align-items:center;gap:5px;}
+.ph.nolayout .phfall{display:flex;}
 /* 常用设备：右侧 2 列 × 3 行，参考图磁贴感 */
 .devs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;}
 .dev{padding:8px 9px !important;border-radius:10px !important;
@@ -973,9 +981,10 @@ class Xiaoboard extends HTMLElement {
               <i>3 室</i><i>1 厅</i><i>1 厨</i><i>2 卫</i><b class="n-devs"></b>
             </div>
             <section class="card ph">
-              <ha-icon icon="mdi:floor-plan"></ha-icon>
-              <b>户型平面图 · 预留</b>
-              <small>平面图 / 3D 模型做好后放这里</small>
+              <img class="phimg" alt="户型平面图" src="/local/ha3d/floor-blueprint.png"
+                onerror="this.style.display='none';this.parentNode.classList.add('nolayout')">
+              <div class="phfall"><ha-icon icon="mdi:floor-plan"></ha-icon>
+                <b>户型平面图 · 预留</b><small>平面图 / 3D 模型做好后放这里</small></div>
             </section>
           </div>
           <div class="col">
