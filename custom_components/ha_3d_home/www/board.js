@@ -436,8 +436,27 @@ const CSS = `
 .hstat{background:rgba(30,70,130,.22) !important;border-color:rgba(86,152,255,.2) !important;}
 
 /* 三列：左设备 / 中平面图 / 右窗帘空间 */
-.body{grid-template-columns:.9fr 1.46fr .92fr !important;}
-.col{gap:8px !important;}
+.body{grid-template-columns:.9fr 1.46fr .95fr !important;grid-template-rows:1fr !important;overflow:hidden !important;}
+.col{gap:7px !important;min-height:0;overflow:hidden;}
+.board{padding:12px 14px !important;}
+
+/* 右列压缩，保证一页收得下 */
+.rooms{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:4px !important;}
+.rm{padding:3px 5px !important;border-radius:8px !important;}
+.rm .rmn{font-size:9px !important;gap:2px !important;}
+.rm .rmn ha-icon{--mdc-icon-size:10px !important;}
+.rm .rml,.rm .rmt{font-size:8px !important;line-height:1.35;}
+.curs{gap:4px !important;}
+.crow{padding:4px 7px !important;}
+.crow .cn{font-size:10px !important;}
+.crow .cv{font-size:8.5px !important;}
+.crow .cb{font-size:9px !important;padding:2px 6px !important;}
+.foot{margin-top:4px !important;}
+.foot .btn{padding:6px !important;font-size:10.5px !important;}
+.wxmini{padding:7px 10px 3px !important;}
+.wxm-m{padding:4px 10px 5px !important;}
+.wxmore{padding:0 10px 6px !important;}
+.ph{min-height:140px !important;}
 
 /* 中列平面图 */
 .ph{flex:1 1 auto;min-height:190px;border:1px solid rgba(96,170,255,.34) !important;border-style:solid !important;
