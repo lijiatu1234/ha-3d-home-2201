@@ -305,7 +305,7 @@ WO_URL = (
 )
 AQ_URL = (
     "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=30.31&longitude=112.25"
-    "&current=european_aqi,pm10,pm2_5&timezone=Asia%2FShanghai"
+    "&current=european_aqi,us_aqi,pm10,pm2_5&timezone=Asia%2FShanghai"
 )
 
 # WMO 天气代码 → 中文
@@ -491,11 +491,12 @@ SPECS_WINDY: list[dict[str, Any]] = [
     },
     {
         "key": "aqi", "name": "空气质量指数", "icon": "mdi:air-filter", "unit": "AQI",
-        "fn": lambda d: _wo_aq(d).get("european_aqi"),
+        "fn": lambda d: _wo_aq(d).get("us_aqi"),
         "extra": lambda d: {
             "pm25": _wo_aq(d).get("pm2_5"),
             "pm10": _wo_aq(d).get("pm10"),
-            "level": _eu_level(_wo_aq(d).get("european_aqi")),
+            "european_aqi": _wo_aq(d).get("european_aqi"),
+            "level": _aqi_level(_wo_aq(d).get("us_aqi")),
         },
     },
     {
