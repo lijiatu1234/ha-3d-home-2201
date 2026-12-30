@@ -565,10 +565,12 @@ const CSS = `
 
 /* ===== v6 参考图版式：左环境能源空调 / 中平面图 / 右设备窗帘 / 底部小卡 ===== */
 .board{padding:10px 13px 9px !important;gap:7px !important;}
-.body{grid-template-columns:.88fr 1.5fr .94fr !important;gap:8px !important;}
+.body{grid-template-columns:.82fr 1.36fr 1.04fr !important;gap:8px !important;}
 .col.center{gap:8px !important;}
-.col.center .ph{flex:1 !important;width:100%;min-height:0 !important;}
+.col.center .ph{flex:1 1 auto !important;width:100%;min-height:0 !important;}
 .col.center .phimg{object-fit:contain;object-position:center;}
+.col.center .ntc{flex:0 0 auto !important;}
+.notis{display:flex;flex-direction:column;}
 .lcol .rttl:first-child{margin-top:0;}
 /* 环境总览 2×2 */
 .envs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
@@ -600,21 +602,21 @@ const CSS = `
 .ph.nolayout .phfall{display:flex;}
 /* 常用设备：右侧 2 列 × 3 行，参考图磁贴（图标块 + 名称/状态 + 状态开关） */
 .devs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;}
-.dev{padding:6px 8px !important;border-radius:10px !important;min-height:0 !important;
-  display:flex !important;flex-direction:row !important;align-items:center !important;gap:7px !important;}
-.dev .dv-ic{width:28px;height:28px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;
+.dev{padding:6px 7px !important;border-radius:10px !important;min-height:0 !important;
+  display:flex !important;flex-direction:row !important;align-items:center !important;gap:5px !important;}
+.dev .dv-ic{width:23px;height:23px;flex:0 0 auto;border-radius:7px;display:grid;place-items:center;
   background:rgba(44,104,196,.24);border:1px solid rgba(92,158,255,.28);box-shadow:inset 0 0 10px rgba(60,140,255,.18);}
-.dev .dv-ic ha-icon{--mdc-icon-size:16px !important;}
+.dev .dv-ic ha-icon{--mdc-icon-size:14px !important;}
 .dev .dv-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
 .dev .dn{font-size:10.5px !important;color:#dbeafb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.dev .ds{font-size:8.5px !important;color:#7f9dc4;-webkit-line-clamp:2;}
-.dev .dv-sw{width:24px;height:13px;border-radius:8px;flex:0 0 auto;position:relative;
+.dev .ds{font-size:8px !important;color:#7f9dc4;-webkit-line-clamp:2;line-height:1.25;}
+.dev .dv-sw{width:17px;height:10px;border-radius:6px;flex:0 0 auto;position:relative;
   background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);transition:.2s;}
-.dev .dv-sw::after{content:"";position:absolute;top:1.5px;left:1.5px;width:8px;height:8px;border-radius:50%;
+.dev .dv-sw::after{content:"";position:absolute;top:1px;left:1px;width:6px;height:6px;border-radius:50%;
   background:#8ea6c2;transition:.2s;}
 .dev.on .dv-ic{background:rgba(255,170,70,.2);border-color:rgba(255,186,100,.45);box-shadow:inset 0 0 10px rgba(255,170,70,.25);}
 .dev.on .dv-sw{background:rgba(56,146,255,.55);border-color:rgba(120,196,255,.75);box-shadow:0 0 9px rgba(70,150,255,.5);}
-.dev.on .dv-sw::after{left:12px;background:#eef8ff;}
+.dev.on .dv-sw::after{left:8px;background:#eef8ff;}
 .dev.empty .dv-ic{background:rgba(120,140,170,.12);border-color:rgba(140,160,190,.18);}
 .dev.empty .dv-sw{opacity:.35;}
 .dev.on{background:linear-gradient(160deg,rgba(26,66,128,.55),rgba(8,20,38,.92)) !important;
@@ -1014,14 +1016,14 @@ class Xiaoboard extends HTMLElement {
               <div class="phfall"><ha-icon icon="mdi:floor-plan"></ha-icon>
                 <b>户型平面图 · 预留</b><small>平面图 / 3D 模型做好后放这里</small></div>
             </section>
+            <div class="rttl"><s></s>系统通知<b class="nt-n"></b></div>
+            <section class="card ntc"><div class="notis"></div></section>
           </div>
           <div class="col">
             <div class="rttl"><s></s>常用设备<b>点开控制</b></div>
             <section class="card"><div class="devs"></div></section>
             <div class="rttl"><s></s>窗帘 / 窗纱<b class="cv-n"></b></div>
             <section class="card"><div class="curs"></div></section>
-            <div class="rttl"><s></s>系统通知<b class="nt-n"></b></div>
-            <section class="card"><div class="notis"></div></section>
           </div>
         </div>
         <div class="strip">
@@ -1751,7 +1753,7 @@ class Xiaoboard extends HTMLElement {
       notes.push({ t: new Date(), i: 'mdi:lan-disconnect', c: '#ff9a9a', x: offN + ' 个实体离线', g: '系统', gc: 'sec' });
     }
     notes.sort((a, b) => b.t - a.t);
-    const nTop = notes.slice(0, 5);
+    const nTop = notes.slice(0, 4);
     root.querySelector('.notis').innerHTML = nTop.length
       ? nTop.map((n) => `<div class="nt"><span class="ntt">${hmOf(n.t)}</span><ha-icon class="nti" icon="${n.i}" style="color:${n.c}"></ha-icon><span class="ntx">${n.x}</span><span class="ntg ${n.gc}">${n.g}</span></div>`).join('')
       : '<div class="empty">暂无通知 · 一切正常</div>';
