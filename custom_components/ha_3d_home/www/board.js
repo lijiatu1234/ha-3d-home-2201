@@ -565,8 +565,27 @@ const CSS = `
 
 /* ===== v6 参考图版式：左环境能源空调 / 中平面图 / 右设备窗帘 / 底部小卡 ===== */
 .board{padding:10px 13px 9px !important;gap:7px !important;}
-.body{grid-template-columns:.87fr 1.32fr 1.04fr !important;gap:8px !important;}
+/* v6.8：右列与左列等宽，中列加宽；系统通知并入右列底部 */
+.body{grid-template-columns:.87fr 1.52fr .87fr !important;gap:8px !important;}
 .col.center{gap:8px !important;}
+.board .rcol .ntc{padding:6px 8px !important;flex:0 0 auto;}
+.board .rcol .nt{padding:3px 1px;gap:4px;}
+.board .rcol .nt .ntt{font-size:8.5px;}
+.board .rcol .nt .ntx{font-size:9px;}
+/* 右列变窄后磁贴/窗帘压缩，保证不挤掉文字 */
+.board .rcol .devs{gap:5px !important;}
+.board .rcol .dev{padding:5px 6px !important;gap:4px !important;}
+.board .rcol .dev .dv-ic{width:21px;height:21px;}
+.board .rcol .dev .dv-ic ha-icon{--mdc-icon-size:13px !important;}
+.board .rcol .dev .dn{font-size:10px !important;}
+.board .rcol .dev .ds{font-size:7.5px !important;}
+.board .rcol .dev .dv-sw{width:15px;height:9px;}
+.board .rcol .dev .dv-sw::after{width:5px;height:5px;}
+.board .rcol .dev.on .dv-sw::after{left:8px;}
+.board .rcol .crow{padding:4px 6px !important;gap:4px !important;}
+.board .rcol .crow .cn{font-size:9.5px !important;}
+.board .rcol .crow .cb{padding:2px 5px !important;font-size:8.5px !important;}
+.board .rcol .rttl b{font-size:9px;}
 .col.center .ph{flex:1 1 auto !important;width:100%;min-height:0 !important;}
 .col.center .phimg{object-fit:contain;object-position:center;}
 .col.center .ntc{flex:0 0 auto !important;}
@@ -1053,14 +1072,14 @@ class Xiaoboard extends HTMLElement {
               <div class="phfall"><ha-icon icon="mdi:floor-plan"></ha-icon>
                 <b>户型平面图 · 预留</b><small>平面图 / 3D 模型做好后放这里</small></div>
             </section>
-            <div class="rttl"><s></s>系统通知<b class="nt-n"></b></div>
-            <section class="card ntc"><div class="notis"></div></section>
           </div>
-          <div class="col">
+          <div class="col rcol">
             <div class="rttl"><s></s>常用设备<b>点开控制</b></div>
             <section class="card"><div class="devs"></div></section>
             <div class="rttl"><s></s>窗帘 / 窗纱<b class="cv-n"></b></div>
             <section class="card"><div class="curs"></div></section>
+            <div class="rttl"><s></s>系统通知<b class="nt-n"></b></div>
+            <section class="card ntc"><div class="notis"></div></section>
           </div>
         </div>
         <div class="strip">
