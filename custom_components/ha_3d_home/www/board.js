@@ -565,10 +565,10 @@ const CSS = `
 
 /* ===== v6 参考图版式：左环境能源空调 / 中平面图 / 右设备窗帘 / 底部小卡 ===== */
 .board{padding:10px 13px 9px !important;gap:7px !important;}
-.body{grid-template-columns:.84fr 1.66fr .86fr !important;gap:8px !important;}
-.col.center{justify-content:center;gap:10px !important;overflow:visible !important;}
-.col.center .ph{flex:0 0 auto !important;width:100%;aspect-ratio:1200/993;min-height:0 !important;}
-.col.center .zonebar{padding:0 2px 0 4px;}
+.body{grid-template-columns:.88fr 1.5fr .94fr !important;gap:8px !important;}
+.col.center{gap:8px !important;}
+.col.center .ph{flex:1 !important;width:100%;min-height:0 !important;}
+.col.center .phimg{object-fit:contain;object-position:center;}
 .lcol .rttl:first-child{margin-top:0;}
 /* 环境总览 2×2 */
 .envs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
