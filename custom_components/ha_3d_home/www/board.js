@@ -319,6 +319,33 @@ const CSS = `
   border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.1);color:#cfe4ff;}
 .spanel .sfoot .b.armed{background:rgba(255,90,90,.28);border-color:rgba(255,90,90,.4);color:#ffe0e0;}
 .spanel .sn{font-size:11px;color:#6f829c;margin-top:9px;text-align:center;}
+.spanel .sh .sbk{display:none;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;
+  cursor:pointer;color:#bfe0ff;background:rgba(76,141,255,.16);border:1px solid rgba(120,180,255,.28);font-size:16px;line-height:1;}
+.spanel .sh .sbk.show{display:flex;}
+.lc{padding:10px 11px;border-radius:12px;background:linear-gradient(135deg,rgba(26,58,104,.72),rgba(16,34,62,.62));
+  border:1px solid rgba(90,160,255,.24);display:flex;flex-direction:column;gap:9px;
+  box-shadow:0 0 18px rgba(40,110,220,.10) inset;}
+.lc.off{opacity:.62;}
+.lc .lc-h{display:flex;align-items:center;gap:6px;font-size:11px;color:#9dc2ee;}
+.lc .lc-h span{display:flex;align-items:center;gap:5px;color:#d8ebff;font-weight:600;letter-spacing:.4px;}
+.lc .lc-h ha-icon{--mdc-icon-size:14px !important;color:#6fc4ff;}
+.lc .lc-h small{margin-left:auto;font-size:10px;color:#7f9dc4;}
+.lc .lc-r{display:flex;align-items:center;gap:9px;}
+.lc .lc-ic{flex:0 0 24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:8px;
+  background:rgba(76,141,255,.14);border:1px solid rgba(120,180,255,.2);}
+.lc .lc-ic ha-icon{--mdc-icon-size:14px !important;color:#8fd0ff;}
+.lc .lc-m{flex:1;min-width:0;}
+.lc .lc-top{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:#a9c4e3;margin-bottom:5px;}
+.lc .lc-top b{color:#eef7ff;font-size:12px;font-variant-numeric:tabular-nums;}
+.lc .lc-top b em{font-style:normal;font-size:10px;color:#8fb6ea;margin-left:4px;}
+.lc input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:3px;outline:none;margin:0;cursor:pointer;
+  background:linear-gradient(to right,#4aa8ff 0%,#4aa8ff var(--p,50%),rgba(120,160,220,.22) var(--p,50%),rgba(120,160,220,.22) 100%);}
+.lc input[type=range][data-ctl=ct]{background:linear-gradient(to right,#ffb45e 0%,#ffe0b8 28%,#f4f4f2 52%,#cfe6ff 78%,#eaf6ff 100%);}
+.lc input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#f2f9ff;border:2px solid #58aaff;box-shadow:0 0 9px rgba(90,170,255,.85);cursor:pointer;}
+.lc input[type=range][data-ctl=ct]::-webkit-slider-thumb{border-color:#ffd39a;box-shadow:0 0 9px rgba(255,190,110,.8);}
+.lc input[type=range]:disabled{opacity:.45;cursor:not-allowed;}
+.srow .go.sub{background:rgba(46,116,220,.2) !important;border-color:rgba(105,175,255,.42) !important;color:#cfe8ff !important;}
 .foot{display:flex;gap:8px;}
 .btn{flex:1;padding:9px;border-radius:10px;font-size:12px;cursor:pointer;text-align:center;
   border:1px solid rgba(255,255,255,.09);background:rgba(76,141,255,.10);color:#cfe4ff;transition:.18s;}
@@ -1052,7 +1079,7 @@ class Xiaoboard extends HTMLElement {
     for (const k of Object.keys(lights)) {
       for (const id of lights[k]) {
         const st = this._hass.states[id];
-        s += id + st.state + ((st.attributes && st.attributes.brightness) || 0) + (this._chanFor(id) ? '*' : '');
+        s += id + st.state + ((st.attributes && st.attributes.brightness) || 0) + ((st.attributes && (st.attributes.color_temp_kelvin || st.attributes.color_temp)) || '') + (this._chanFor(id) ? '*' : '');
         const ch = this._chanFor(id);
         if (ch) s += this._hass.states[ch].state;
       }
@@ -1140,7 +1167,7 @@ class Xiaoboard extends HTMLElement {
             <div class="sumt"><em>设备在线率</em><small class="dsum">--</small></div>
           </section>
         </div>
-        <div class="sheet"><div class="spanel"><div class="sh"><h4 class="sht"></h4><span class="sx">✕</span></div>
+        <div class="sheet"><div class="spanel"><div class="sh"><span class="sbk" title="返回">‹</span><h4 class="sht"></h4><span class="sx">✕</span></div>
           <div class="sb"></div>
           <div class="sfoot"></div>
           <div class="sn">面板内操作即可；底部「全部」按钮要点两次才生效</div></div></div>
@@ -1197,6 +1224,11 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.wxl').addEventListener('click', () => {});
     const sheetEl = root.querySelector('.sheet');
     sheetEl.addEventListener('click', (e) => {
+      if (e.target.closest('.sbk')) {
+        this._sheet = { k: 'lights' };
+        this._paintSheet();
+        return;
+      }
       if (e.target.closest('.sx') || e.target === sheetEl) {
         this._sheet = null;
         this._paintSheet();
@@ -1206,6 +1238,26 @@ class Xiaoboard extends HTMLElement {
       if (g) { this._sheetAct(g.dataset.k, g.dataset.id); return; }
       const b = e.target.closest('.sfoot .b');
       if (b) this._sheetAll(b.dataset.act, b);
+    });
+    sheetEl.addEventListener('input', (e) => {
+      const r = e.target.closest('input[type=range][data-ctl]');
+      if (!r) return;
+      const box = r.closest('.lc-r');
+      const b = box && box.querySelector('.lc-v');
+      if (!b) return;
+      if (r.dataset.ctl === 'bri') {
+        b.textContent = r.value + '%';
+        r.style.setProperty('--p', r.value + '%');
+      } else {
+        const v = Number(r.value);
+        b.innerHTML = `<span class="ct-k">${v}</span>K <em>${v <= 3500 ? '暖光' : v >= 5000 ? '冷光' : '中性光'}</em>`;
+        const mn = Number(r.min), mx = Number(r.max);
+        r.style.setProperty('--p', Math.round((v - mn) / (mx - mn) * 100) + '%');
+      }
+    });
+    sheetEl.addEventListener('change', (e) => {
+      const r = e.target.closest('input[type=range][data-ctl]');
+      if (r) this._lightCtlApply(r);
     });
 
     if (!this._tick) {
@@ -1255,7 +1307,7 @@ class Xiaoboard extends HTMLElement {
         const ids = lights[a.id] || [];
         if (!ids.length) continue;
         const on = this._on(ids).length;
-        rows.push({ k: 'light', id: a.id, room: a.name, txt: '亮 ' + on + ' / ' + ids.length, allOn: ids.length > 0 && on >= ids.length });
+        rows.push({ k: 'light', id: a.id, room: a.name, txt: '亮 ' + on + ' / ' + ids.length, allOn: ids.length > 0 && on >= ids.length, detail: a.id });
       }
     } else if (kind === 'room') {
       const groups = this._lightGroups()[s.room] || [];
@@ -1328,30 +1380,41 @@ class Xiaoboard extends HTMLElement {
     if (!sh) return;
     if (!this._sheet) { sh.classList.remove('open'); return; }
     sh.classList.add('open');
+    const kind = this._sheetKind();
     sh.querySelector('.sht').textContent = this._sheetTitle();
-    if (this._sheetKind() === 'wx') {
+    const bk = sh.querySelector('.sbk');
+    if (bk) bk.classList.toggle('show', kind === 'room');
+    if (kind === 'wx') {
       sh.querySelector('.sb').innerHTML = this._wxFull();
       sh.querySelector('.sfoot').innerHTML = '';
       sh.querySelector('.sn').style.display = 'none';
       return;
     }
-    if (this._sheetKind() === 'dev') {
+    if (kind === 'dev') {
       sh.querySelector('.sb').innerHTML = this._devFull();
       sh.querySelector('.sfoot').innerHTML = '';
       sh.querySelector('.sn').style.display = 'none';
       return;
     }
     const rows = this._sheetRows();
-    sh.querySelector('.sb').innerHTML = rows.map((r) => (r.chips
+    let top = '';
+    if (kind === 'lights') {
+      const all = Object.values(this._areaLights()).flat();
+      top = this._lightCtl(all, 'all', '');
+    } else if (kind === 'room') {
+      const ids = this._areaLights()[this._sheet.room] || [];
+      top = this._lightCtl(ids, 'room', this._sheet.room);
+    }
+    sh.querySelector('.sb').innerHTML = top + (rows.map((r) => (r.chips
       ? `<div class="srow"><span class="rn">${r.room}</span><span class="ch">`
         + r.chips.map((c) => `<span class="go${c.id === r.cur ? ' on' : ''}" data-k="${r.k}" data-id="${r.ent}|${c.id}">${c.t}</span>`).join('')
         + '</span></div>'
       : `<div class="srow">
       <span class="rn">${r.room}</span><span class="rv">${r.txt}</span>
       ${r.plain ? '<span class="go" data-k="' + r.k + '" data-id="' + r.id + '">执行</span>'
-    : '<span class="go' + (r.allOn ? ' off' : '') + '" data-k="' + r.k + '" data-id="' + r.id + '">' + (r.allOn ? '关闭' : '打开') + '</span>'}</div>`)).join('')
-      || '<div class="empty">没有可操作的设备</div>';
-    const kind = this._sheetKind();
+    : '<span class="go' + (r.allOn ? ' off' : '') + '" data-k="' + r.k + '" data-id="' + r.id + '">' + (r.allOn ? '关闭' : '打开') + '</span>'}
+      ${r.detail ? '<span class="go sub" data-k="room_open" data-id="' + r.detail + '">调节 ›</span>' : ''}</div>`)).join('')
+      || '<div class="empty">没有可操作的设备</div>');
     const acts = kind === 'room' || kind === 'lights'
       ? [{ a: 'on', l: '全部灯亮' }, { a: 'off', l: '全屋关灯' }]
       : null;
@@ -1362,8 +1425,80 @@ class Xiaoboard extends HTMLElement {
     sh.querySelector('.sn').style.display = acts ? '' : 'none';
   }
 
+  /* 灯光亮度 / 色温滑块：只作用于当前已亮的灯，逐盏下发，不建灯组也能同步调 */
+  _lightCtl(ids, scope, room) {
+    const on = this._on(ids);
+    const sts = on.map((id) => this._hass.states[id]).filter(Boolean);
+    const bris = sts.map((s) => s.attributes && s.attributes.brightness).filter((x) => x != null);
+    const briPct = bris.length ? Math.max(1, Math.min(100, Math.round(bris.reduce((a, b) => a + b, 0) / bris.length / 255 * 100))) : 60;
+    const cts = sts.map((s) => s.attributes && s.attributes.color_temp_kelvin).filter((x) => x != null);
+    let minK = 6500, maxK = 2700;
+    for (const s of sts) {
+      const a = s.attributes || {};
+      if (a.min_color_temp_kelvin) minK = Math.min(minK, a.min_color_temp_kelvin);
+      if (a.max_color_temp_kelvin) maxK = Math.max(maxK, a.max_color_temp_kelvin);
+    }
+    if (minK >= maxK) { minK = 2700; maxK = 6500; }
+    let ctVal = cts.length ? Math.round(cts.reduce((a, b) => a + b, 0) / cts.length / 50) * 50 : 4000;
+    ctVal = Math.max(minK, Math.min(maxK, ctVal));
+    const ctPct = Math.round((ctVal - minK) / (maxK - minK) * 100);
+    const none = !on.length;
+    const dis = none ? ' disabled' : '';
+    const sc = scope === 'room' ? `data-scope="room" data-room="${room}"` : 'data-scope="all"';
+    const kindTxt = (v) => v <= 3500 ? '暖光' : v >= 5000 ? '冷光' : '中性光';
+    return `<div class="lc${none ? ' off' : ''}">
+      <div class="lc-h"><span><ha-icon icon="mdi:lightbulb-group"></ha-icon>${scope === 'room' ? '房间灯光调节' : '全屋灯光调节'}</span>
+        <small>${none ? '先开灯再调节' : '已亮 ' + on.length + ' 盏 · 同步调节'}</small></div>
+      <div class="lc-r">
+        <span class="lc-ic"><ha-icon icon="mdi:brightness-6"></ha-icon></span>
+        <div class="lc-m">
+          <div class="lc-top"><span>亮度</span><b class="lc-v">${none ? '—' : briPct + '%'}</b></div>
+          <input type="range" min="1" max="100" step="1" value="${briPct}" data-ctl="bri" ${sc}${dis} style="--p:${briPct}%">
+        </div>
+      </div>
+      <div class="lc-r">
+        <span class="lc-ic"><ha-icon icon="mdi:theme-light-dark"></ha-icon></span>
+        <div class="lc-m">
+          <div class="lc-top"><span>色温</span><b class="lc-v">${none ? '—' : `<span class="ct-k">${ctVal}</span>K <em>${kindTxt(ctVal)}</em>`}</b></div>
+          <input type="range" min="${minK}" max="${maxK}" step="50" value="${ctVal}" data-ctl="ct" ${sc}${dis} style="--p:${ctPct}%">
+        </div>
+      </div>
+    </div>`;
+  }
+
+  _lightCtlApply(r) {
+    const lights = this._areaLights();
+    const ids = r.dataset.scope === 'room' ? (lights[r.dataset.room] || []) : Object.values(lights).flat();
+    const on = this._on(ids);
+    if (!on.length) return;
+    const ctl = r.dataset.ctl;
+    const val = Number(r.value) || 0;
+    for (const id of on) {
+      const st = this._hass.states[id];
+      if (!st) continue;
+      const a = st.attributes || {};
+      const modes = a.supported_color_modes || [];
+      if (ctl === 'bri') {
+        if (modes.length && !modes.some((m) => m !== 'onoff')) continue;
+        this._hass.callService('light', 'turn_on', { entity_id: id, brightness_pct: val });
+      } else if (ctl === 'ct') {
+        if (modes.length && !modes.includes('color_temp')) continue;
+        const mn = a.min_color_temp_kelvin || 2700;
+        const mx = a.max_color_temp_kelvin || 6500;
+        const k = Math.max(mn, Math.min(mx, val));
+        this._hass.callService('light', 'turn_on', { entity_id: id, color_temp_kelvin: k });
+      }
+    }
+    setTimeout(() => { this._sig = ''; this._paint(); }, 800);
+  }
+
   _sheetAct(k, id) {
     const h = this._hass;
+    if (k === 'room_open') {
+      this._sheet = { k: 'room', room: id };
+      this._paintSheet();
+      return;
+    }
     if (k === 'light') {
       const ids = this._areaLights()[id] || [];
       if (!ids.length) return;
