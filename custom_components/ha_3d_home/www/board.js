@@ -281,6 +281,9 @@ const CSS = `
   background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);}
 .srow .rn{flex:1;min-width:0;font-size:12.5px;color:#d7e5f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .srow .rv{font-size:11px;color:#8ba1bf;}
+.srow .ch{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;}
+.srow .ch .go{padding:4px 10px;font-size:11px;border-radius:8px;}
+.srow .ch .go.on{background:rgba(90,160,255,.26);border-color:rgba(140,185,255,.45);color:#eaf4ff;font-weight:600;}
 .srow .go{flex:0 0 auto;font-size:11.5px;padding:5px 12px;border-radius:8px;cursor:pointer;
   border:1px solid rgba(120,170,255,.28);background:rgba(76,141,255,.12);color:#cfe4ff;}
 .srow .go.off{background:rgba(255,175,80,.16);border-color:rgba(255,175,80,.3);color:#ffd9a6;}
@@ -854,10 +857,28 @@ class Xiaoboard extends HTMLElement {
       if (st) {
         const at = st.attributes || {};
         const on = st.state !== 'off';
-        const modeTxt = { off: '关闭', cool: '制冷', heat: '制热', dry: '除湿', fan_only: '送风', auto: '自动', heat_cool: '自动' }[st.state] || st.state;
-        rows.push({ k: 'ac_toggle', id: s.id, room: '电源', txt: on ? modeTxt : '已关闭', allOn: on });
-        rows.push({ k: 'ac_temp', id: s.id + '|-', room: '温度 −', txt: (at.temperature != null ? at.temperature + '°C' : '--') + ' · 点一次降 1°', allOn: false, plain: true });
-        rows.push({ k: 'ac_temp', id: s.id + '|+', room: '温度 +', txt: (at.current_temperature != null ? '室温 ' + at.current_temperature + '°C' : '点一次升 1°'), allOn: false, plain: true });
+        const MODE_CN = { cool: '制冷', heat: '制热', dry: '除湿', fan_only: '送风', auto: '自动', heat_cool: '自动' };
+        const FAN_CN = { auto: '自动', low: '低', medium_low: '中低', medium: '中', high: '高', max: '强劲', low_mid: '中低', mid_high: '中高', silent: '静音', turbo: '强劲' };
+        const MODE_ORDER = ['cool', 'heat', 'dry', 'fan_only', 'auto', 'heat_cool'];
+        const modeTxt = MODE_CN[st.state] || st.state;
+        rows.push({ k: 'ac_toggle', id: s.id, room: '电源', txt: on ? modeTxt + '中' : '已关闭', allOn: on });
+        const modes = (at.hvac_modes || []).filter((m) => m !== 'off')
+          .sort((a, b) => (MODE_ORDER.indexOf(a) + 1 || 9) - (MODE_ORDER.indexOf(b) + 1 || 9));
+        if (modes.length) {
+          rows.push({
+            k: 'ac_mode', ent: s.id, room: '运行模式', cur: on ? st.state : '',
+            chips: modes.map((m) => ({ id: m, t: MODE_CN[m] || m })),
+          });
+        }
+        rows.push({ k: 'ac_temp', id: s.id + '|-', room: '温度 −', txt: (at.temperature != null ? '设定 ' + at.temperature + '°C' : '--') + ' · 降 1°', allOn: false, plain: true });
+        rows.push({ k: 'ac_temp', id: s.id + '|+', room: '温度 +', txt: (at.current_temperature != null ? '室温 ' + at.current_temperature + '°C' : '--') + ' · 升 1°', allOn: false, plain: true });
+        const fans = at.fan_modes || [];
+        if (fans.length) {
+          rows.push({
+            k: 'ac_fan', ent: s.id, room: '风速', cur: at.fan_mode || '',
+            chips: fans.map((f) => ({ id: f, t: FAN_CN[f] || f })),
+          });
+        }
       }
     } else if (kind === 'covers') {
       for (const id of Object.keys(this._hass.states).filter((i) => i.startsWith('cover.'))) {
@@ -886,10 +907,14 @@ class Xiaoboard extends HTMLElement {
     sh.classList.add('open');
     sh.querySelector('.sht').textContent = this._sheetTitle();
     const rows = this._sheetRows();
-    sh.querySelector('.sb').innerHTML = rows.map((r) => `<div class="srow">
+    sh.querySelector('.sb').innerHTML = rows.map((r) => (r.chips
+      ? `<div class="srow"><span class="rn">${r.room}</span><span class="ch">`
+        + r.chips.map((c) => `<span class="go${c.id === r.cur ? ' on' : ''}" data-k="${r.k}" data-id="${r.ent}|${c.id}">${c.t}</span>`).join('')
+        + '</span></div>'
+      : `<div class="srow">
       <span class="rn">${r.room}</span><span class="rv">${r.txt}</span>
       ${r.plain ? '<span class="go" data-k="' + r.k + '" data-id="' + r.id + '">执行</span>'
-    : '<span class="go' + (r.allOn ? ' off' : '') + '" data-k="' + r.k + '" data-id="' + r.id + '">' + (r.allOn ? '关闭' : '打开') + '</span>'}</div>`).join('')
+    : '<span class="go' + (r.allOn ? ' off' : '') + '" data-k="' + r.k + '" data-id="' + r.id + '">' + (r.allOn ? '关闭' : '打开') + '</span>'}</div>`)).join('')
       || '<div class="empty">没有可操作的设备</div>';
     const kind = this._sheetKind();
     const acts = kind === 'room' || kind === 'lights'
@@ -922,6 +947,12 @@ class Xiaoboard extends HTMLElement {
       const cur = st.attributes.temperature != null ? Number(st.attributes.temperature) : 26;
       const next = Math.max(16, Math.min(30, cur + (sign === '+' ? 1 : -1)));
       h.callService('climate', 'set_temperature', { entity_id: eid, temperature: next });
+    } else if (k === 'ac_mode') {
+      const [eid, mode] = id.split('|');
+      if (eid && mode) h.callService('climate', 'set_hvac_mode', { entity_id: eid, hvac_mode: mode });
+    } else if (k === 'ac_fan') {
+      const [eid, fan] = id.split('|');
+      if (eid && fan) h.callService('climate', 'set_fan_mode', { entity_id: eid, fan_mode: fan });
     } else if (k === 'climate') {
       const st = h.states[id];
       if (st) h.callService('climate', st.state === 'off' ? 'turn_on' : 'turn_off', { entity_id: id });
