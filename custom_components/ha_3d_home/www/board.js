@@ -581,6 +581,34 @@ class Xiaoboard extends HTMLElement {
   _wx() {
     const h = this._hass;
     if (!h) return null;
+    /* 优先 Windy 风场（Open-Meteo / ECMWF+GFS） */
+    const gw = (k) => {
+      const st = h.states['sensor.windy_weather_' + k];
+      return st && st.state !== 'unavailable' && st.state !== 'unknown' ? st : null;
+    };
+    const wcond = gw('condition');
+    const wtemp = gw('temperature');
+    if (wcond && wtemp) {
+      const wwind = gw('wind_speed');
+      const wa = (wwind && wwind.attributes) || {};
+      const aqi = gw('aqi');
+      const aq = (aqi && aqi.attributes) || {};
+      const fc = gw('forecast');
+      const hr = gw('hourly');
+      return {
+        src: 'Windy 风场 · ECMWF/GFS', wind: true,
+        cond: wcond.state, temp: wtemp.state, loc: '湖北 · 沙市',
+        feel: gw('feels_like'), hum: gw('humidity'), press: gw('pressure'),
+        uv: null, vis: null, sunrise: gw('sunrise'), sunset: gw('sunset'),
+        gust: gw('wind_gusts'),
+        bearingTxt: wa.wind_bearing || '',
+        windDeg: wa.wind_degree != null ? Number(wa.wind_degree) : null,
+        cloud: gw('cloud_cover'), precip: gw('precipitation'),
+        aqi: aqi ? aqi.state : null, aqiLevel: aq.level || '',
+        hours: (hr && hr.attributes && hr.attributes.hours) || [],
+        fc: (fc && fc.attributes && fc.attributes.forecast) || null,
+      };
+    }
     const g = (k) => {
       const st = h.states['sensor.xiaomi_weather_' + k];
       return st && st.state !== 'unavailable' && st.state !== 'unknown' ? st : null;
@@ -698,7 +726,7 @@ class Xiaoboard extends HTMLElement {
           <div class="col">
             <div class="rttl"><s></s>常用设备<b class="n-devs"></b></div>
             <section class="card"><div class="devs"></div></section>
-            <div class="rttl"><s></s>天气 · 小米<b class="wx-upd"></b></div>
+            <div class="rttl"><s></s>天气 · Windy<b class="wx-upd"></b></div>
             <section class="card wx"></section>
           </div>
           <div class="col">
@@ -1229,7 +1257,16 @@ class Xiaoboard extends HTMLElement {
           <div class="dp">${pop != null ? pop + 'mm' : '--'}</div></div>`;
       }).join('');
       const met = (icon, k, v) => `<div class="m"><ha-icon icon="${icon}"></ha-icon>${k}<b>${v}</b></div>`;
-      const windTxt = wx.wind ? (isNaN(Number(wx.wind.state)) ? wx.wind.state : Math.round(Number(wx.wind.state))) + ' km/h' : '--';
+      const windTxt = wx.wind
+        ? (wx.bearingTxt ? wx.bearingTxt + ' ' : '') + (isNaN(Number(wx.wind.state)) ? wx.wind.state : Math.round(Number(wx.wind.state))) + ' km/h'
+        : '--';
+      const gustTxt = wx.gust && !isNaN(Number(wx.gust.state)) ? Math.round(Number(wx.gust.state)) + ' km/h' : '--';
+      const metWind = wx.wind
+        ? met('mdi:weather-windy-variant', '阵风', gustTxt)
+        : met('mdi:eye-outline', '能见度', wx.vis ? Math.round(wx.vis.state) + ' km' : '--');
+      const foot3 = wx.wind
+        ? `云量 ${wx.cloud && !isNaN(Number(wx.cloud.state)) ? Math.round(Number(wx.cloud.state)) + '%' : '--'}`
+        : `紫外线 ${uv != null ? uv : '--'}`;
 
       root.querySelector('.wx').innerHTML = `
         <div class="wxtop">
@@ -1246,14 +1283,14 @@ class Xiaoboard extends HTMLElement {
           ${met('mdi:water-percent', '湿度', wx.hum ? Math.round(wx.hum.state) + '%' : '--')}
           ${met('mdi:gauge', '气压', wx.press ? wx.press.state + ' hPa' : '--')}
           ${met('mdi:weather-windy', '风速', windTxt)}
-          ${met('mdi:eye-outline', '能见度', wx.vis ? Math.round(wx.vis.state) + ' km' : '--')}
+          ${metWind}
           ${met('mdi:weather-sunset-up', '日出', wx.sunrise ? wx.sunrise.state : '--')}
           ${met('mdi:weather-sunset-down', '日落', wx.sunset ? wx.sunset.state : '--')}
         </div>
         <div class="wxdays">${dayCells}</div>
         <div class="wxlink"><span>雷达地图：<a href="https://www.windy.com/30.310/112.250?radar,30.310,112.250,7" target="_blank" rel="noreferrer">Windy 打开</a></span>
           <span>空气 ${wx.aqi ? wx.aqi + ' ' + wx.aqiLevel : '--'}</span>
-          <span>紫外线 ${uv != null ? uv : '--'}</span></div>`;
+          <span>${foot3}</span></div>`;
     } else {
       root.querySelector('.wx').innerHTML = '<div class="empty" style="grid-column:span 2">未接入天气</div>';
     }
