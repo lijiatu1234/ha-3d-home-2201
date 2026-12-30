@@ -445,7 +445,7 @@ const CSS = `
 .rm{padding:3px 6px !important;border-radius:8px !important;}
 .rm .rmn{font-size:9.5px !important;gap:3px !important;}
 .rm .rmn ha-icon{--mdc-icon-size:11px !important;}
-.rm .rml,.rm .rmt{font-size:8.5px !important;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rm .rml,.rm .rmt{font-size:8.5px !important;line-height:1.3;white-space:normal;word-break:keep-all;}
 .curs{gap:4px !important;}
 .crow{padding:4px 7px !important;}
 .crow .cn{font-size:10px !important;}
@@ -1564,7 +1564,9 @@ class Xiaoboard extends HTMLElement {
     const gustTxt = wx.gust && !isNaN(Number(wx.gust.state)) ? Math.round(Number(wx.gust.state)) + ' km/h' : '--';
     const metWind = wx.windy
       ? met('mdi:weather-windy-variant', '阵风', gustTxt)
-      : met('mdi:eye-outline', '能见度', wx.vis ? Math.round(Number(wx.vis.state)) + ' km' : '--');
+      : (wx.vis
+        ? met('mdi:eye-outline', '能见度', Math.round(Number(wx.vis.state)) + ' km')
+        : met('mdi:thermometer-lines', '体感', wx.feel && !isNaN(Number(wx.feel.state)) ? Math.round(Number(wx.feel.state)) + '°C' : '--'));
     const foot3 = wx.windy
       ? `云量 ${wx.cloud && !isNaN(Number(wx.cloud.state)) ? Math.round(Number(wx.cloud.state)) + '%' : '--'}`
       : `紫外线 ${uv != null ? uv : '--'}`;
