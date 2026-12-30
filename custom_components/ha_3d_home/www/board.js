@@ -370,19 +370,17 @@ const CSS = `
   background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);}
 .crow .cn{flex:1;min-width:0;font-size:11px;color:#d7e5f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .crow .cv{font-size:9.5px;color:#7b93b3;flex:0 0 auto;}
-.crow .cb{flex:0 0 auto;font-size:10px;padding:3px 9px;border-radius:7px;cursor:pointer;
+.crow .cb{flex:0 0 auto;font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;
   border:1px solid rgba(120,170,255,.26);background:rgba(76,141,255,.12);color:#cfe4ff;}
 .crow .cb.cl{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.1);color:#93a8c1;}
-/* 灯光·按房间汇总（右下） */
-.lgs{display:flex;flex-direction:column;gap:4px;}
-.lrow{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;cursor:pointer;
-  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.055);}
-.lrow:hover{background:rgba(76,141,255,.12);border-color:rgba(120,170,255,.26);}
-.lrow .ln{font-size:10.5px;color:#d7e5f6;flex:0 0 auto;width:52px;}
-.lrow .lb{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;}
-.lrow .lb i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ffb64d,#ffe08a);}
-.lrow .lv{font-size:9.5px;color:#8ba1bf;width:28px;text-align:right;}
-.lrow .lar{font-size:9.5px;color:#6f829c;}
+.crow .cb.cs{background:rgba(255,214,120,.1);border-color:rgba(255,214,120,.26);color:#ffd88a;}
+/* 平面图占位（中列，等模型） */
+.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  flex:1;min-height:118px;border-style:dashed !important;border-color:rgba(120,170,255,.22) !important;
+  background:rgba(76,141,255,.035) !important;cursor:default;}
+.ph ha-icon{--mdc-icon-size:26px !important;color:#5b9dff;opacity:.75;}
+.ph b{font-size:12px;color:#cfe4ff;font-weight:500;}
+.ph small{font-size:9.5px;color:#6f829c;text-align:center;line-height:1.6;}
 .foot{margin-top:6px;}
 .foot .btn{padding:7px !important;font-size:11px !important;}
 
@@ -705,14 +703,18 @@ class Xiaoboard extends HTMLElement {
             <section class="card"><div class="power"></div></section>
             <div class="rttl"><s></s>空调<b class="ac-on"></b></div>
             <section class="card"><div class="acs"></div></section>
-            <div class="rttl"><s></s>空间<b>点房间开灯</b></div>
-            <section class="card"><div class="rooms"></div></section>
+            <div class="rttl"><s></s>平面图<b>待接入</b></div>
+            <section class="card ph">
+              <ha-icon icon="mdi:floor-plan"></ha-icon>
+              <b>户型平面图 · 预留</b>
+              <small>模型做好后放这里</small>
+            </section>
           </div>
           <div class="col">
             <div class="rttl"><s></s>窗帘 / 窗纱<b class="cv-n"></b></div>
             <section class="card"><div class="curs"></div></section>
-            <div class="rttl"><s></s>灯光 · 按房间<b class="lg-all"></b></div>
-            <section class="card"><div class="lgs"></div>
+            <div class="rttl"><s></s>空间<b>点房间开灯</b></div>
+            <section class="card"><div class="rooms"></div>
               <div class="foot">
                 <div class="btn warm" data-act="allon">全部灯亮</div>
                 <div class="btn" data-act="alloff">全屋关灯</div>
@@ -731,12 +733,6 @@ class Xiaoboard extends HTMLElement {
       const c = e.target.closest('.rm');
       if (!c) return;
       this._sheet = { k: 'room', room: c.dataset.id };
-      this._paintSheet();
-    });
-    root.querySelector('.lgs').addEventListener('click', (e) => {
-      const c = e.target.closest('.lrow');
-      if (!c) return;
-      this._sheet = c.dataset.id === '__all__' ? 'lights' : { k: 'room', room: c.dataset.id };
       this._paintSheet();
     });
     root.querySelector('.curs').addEventListener('click', (e) => {
@@ -1028,7 +1024,8 @@ class Xiaoboard extends HTMLElement {
       const wd = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
       let lunar = '';
       try {
-        const ps = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }).formatToParts(now);
+        const ps = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' }).formatToParts(now);
+        const yr = (ps.find((p) => p.type === 'yearName') || {}).value || '';
         const mo = (ps.find((p) => p.type === 'month') || {}).value || '';
         const dv = (ps.find((p) => p.type === 'day') || {}).value || '';
         const CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -1042,7 +1039,7 @@ class Xiaoboard extends HTMLElement {
         };
         const num = parseInt(String(dv).replace(/[^\d]/g, ''), 10);
         const day = /^\d/.test(String(dv).trim()) && !isNaN(num) ? cnDay(num) : String(dv).replace(/日$/, '');
-        lunar = mo + day;
+        lunar = yr + mo + day;
       } catch (e) { lunar = ''; }
       g2.textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 星期' + wd
         + (lunar ? ' · 农历' + lunar : '');
@@ -1327,6 +1324,7 @@ class Xiaoboard extends HTMLElement {
       return `<div class="crow">
         <span class="cn">${g.n}</span><span class="cv">${txt}</span>
         <span class="cb" data-act="open_cover" data-ids="${all}">开</span>
+        <span class="cb cs" data-act="stop_cover" data-ids="${all}">停</span>
         <span class="cb cl" data-act="close_cover" data-ids="${all}">合</span></div>`;
     }).join('');
     const missRow = `<div class="crow" style="border-style:dashed;opacity:.5">
@@ -1334,18 +1332,7 @@ class Xiaoboard extends HTMLElement {
     root.querySelector('.curs').innerHTML = curRows + missRow;
     root.querySelector('.cv-n').textContent = `已开 ${curOpen} 组`;
 
-    /* 灯光 · 按房间一行汇总（点开二级面板） */
-    const rowsL = areas.filter((a) => a.lights.length).map((a) => {
-      const on = this._on(a.lights).length;
-      const n = a.lights.length;
-      return `<div class="lrow" data-id="${a.id}">
-        <span class="ln">${a.name}</span>
-        <span class="lb"><i style="width:${n ? (on / n) * 100 : 0}%;${on ? '' : 'background:#2f3a4c'}"></i></span>
-        <span class="lv">${on}/${n}</span>
-        <span class="lar">›</span></div>`;
-    }).join('');
-    root.querySelector('.lgs').innerHTML = rowsL || '<div class="empty">无灯</div>';
-    root.querySelector('.lg-all').textContent = `亮 ${onIds.length}/${allIds.length}`;
+    /* 灯光 · 按房间汇总已并入「空间」卡，单独列表已删除 */
     root.querySelector('.ac-on').textContent = `开 ${climOn.length}/${clim.length}`;
     root.querySelector('.n-devs').textContent = `${Object.values(this._hass.devices || {}).length} 台`;
     const sgk = base ? this._hass.states[base + '_month_ele_num'] : null;
