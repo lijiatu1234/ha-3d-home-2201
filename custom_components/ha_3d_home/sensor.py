@@ -214,6 +214,31 @@ SPECS: list[dict[str, Any]] = [
 ]
 
 
+def _cn_iaqi(raw: Any, bps: list[tuple[float, int]]) -> Any:
+    """HJ 633-2012 分段线性插值，raw 为浓度，bps 为 (浓度上限, IAQI 上限) 表。"""
+    try:
+        c = float(raw)
+    except (TypeError, ValueError):
+        return None
+    lo_c = 0.0
+    lo_i = 0
+    for hi_c, hi_i in bps:
+        if c <= hi_c:
+            return round(lo_i + (hi_i - lo_i) * (c - lo_c) / (hi_c - lo_c)) if hi_c > lo_c else hi_i
+        lo_c, lo_i = hi_c, hi_i
+    return 500
+
+
+PM25_BP = [(35, 50), (75, 100), (115, 150), (150, 200), (250, 300), (350, 400), (500, 500)]
+PM10_BP = [(50, 50), (150, 100), (250, 150), (350, 200), (420, 300), (500, 400), (600, 500)]
+
+
+def _cn_aqi(pm25: Any, pm10: Any) -> Any:
+    """按国标（HJ 633-2012）由 PM2.5/PM10 实测浓度折算 AQI。"""
+    vals = [v for v in (_cn_iaqi(pm25, PM25_BP), _cn_iaqi(pm10, PM10_BP)) if v is not None]
+    return max(vals) if vals else None
+
+
 def _aqi_level(raw: Any) -> str:
     try:
         n = int(float(raw))
@@ -491,12 +516,13 @@ SPECS_WINDY: list[dict[str, Any]] = [
     },
     {
         "key": "aqi", "name": "空气质量指数", "icon": "mdi:air-filter", "unit": "AQI",
-        "fn": lambda d: _wo_aq(d).get("us_aqi"),
+        "fn": lambda d: _cn_aqi(_wo_aq(d).get("pm2_5"), _wo_aq(d).get("pm10")),
         "extra": lambda d: {
             "pm25": _wo_aq(d).get("pm2_5"),
             "pm10": _wo_aq(d).get("pm10"),
+            "us_aqi": _wo_aq(d).get("us_aqi"),
             "european_aqi": _wo_aq(d).get("european_aqi"),
-            "level": _aqi_level(_wo_aq(d).get("us_aqi")),
+            "level": _aqi_level(_cn_aqi(_wo_aq(d).get("pm2_5"), _wo_aq(d).get("pm10"))),
         },
     },
     {
