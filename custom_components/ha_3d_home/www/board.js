@@ -562,6 +562,71 @@ const CSS = `
 .spanel .wxdays .dh{font-size:12px !important;}
 .spanel .wxdays .dl{font-size:10.5px !important;}
 .spanel .wxlink{font-size:10px !important;padding:8px 0 0 !important;}
+
+/* ===== v6 参考图版式：左环境能源空调 / 中平面图 / 右设备窗帘 / 底部小卡 ===== */
+.board{padding:10px 13px 9px !important;gap:7px !important;}
+.body{grid-template-columns:.86fr 1.5fr .9fr !important;gap:8px !important;}
+.lcol .rttl:first-child{margin-top:0;}
+/* 环境总览 2×2 */
+.envs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.en{padding:7px 9px;border-radius:10px;background:rgba(22,48,86,.5);
+  border:1px solid rgba(86,152,255,.16);display:flex;flex-direction:column;gap:1px;min-width:0;}
+.en .enh{display:flex;align-items:center;gap:4px;font-size:9.5px;color:#8ba9cd;white-space:nowrap;}
+.en .enh ha-icon{--mdc-icon-size:12px !important;}
+.en .enval{font-size:16px;font-weight:700;color:#eaf6ff;letter-spacing:.5px;line-height:1.15;
+  text-shadow:0 0 14px rgba(80,170,255,.4);white-space:nowrap;}
+.en .enx{font-size:8.5px;color:#6f8fb8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* 顶部分区条 */
+.zonebar{display:flex;align-items:center;gap:6px;padding:0 2px;}
+.zonebar i{font-style:normal;font-size:10.5px;color:#cfe4ff;padding:3px 9px;border-radius:7px;
+  background:rgba(46,104,190,.24);border:1px solid rgba(96,160,255,.24);white-space:nowrap;}
+.zonebar b{margin-left:auto;font-size:10px;color:#7fa4d0;font-weight:500;}
+/* 平面图占位：更大更空 */
+.ph{border-style:solid !important;border-color:rgba(96,160,255,.28) !important;
+  background:radial-gradient(60% 60% at 50% 45%,rgba(28,86,170,.16),rgba(4,10,18,.9)) !important;}
+.ph ha-icon{--mdc-icon-size:42px !important;opacity:.55;filter:drop-shadow(0 0 16px rgba(80,170,255,.6));}
+.ph b{font-size:13px !important;}
+.ph small{font-size:10px !important;}
+/* 常用设备：右侧 2 列 × 3 行，参考图磁贴感 */
+.devs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:6px !important;}
+.dev{padding:8px 9px !important;border-radius:10px !important;
+  display:grid !important;grid-template-columns:1fr auto;grid-template-areas:"n i" "s i";gap:1px 6px;align-items:center;}
+.dev ha-icon{grid-area:i;--mdc-icon-size:17px !important;}
+.dev .dn{grid-area:n;font-size:10.5px !important;color:#dbeafb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dev .ds{grid-area:s;font-size:8.5px !important;color:#7f9dc4;-webkit-line-clamp:2;}
+.dev.on{background:linear-gradient(160deg,rgba(30,74,140,.6),rgba(10,24,44,.9)) !important;
+  border-color:rgba(120,190,255,.4) !important;}
+/* 窗帘紧凑 */
+.curs{gap:4px !important;}
+.crow{padding:4px 7px !important;border-radius:8px !important;gap:5px !important;}
+.crow .cn{font-size:10px !important;}
+.crow .cv{font-size:8.5px !important;}
+.crow .cb{font-size:9px !important;padding:2px 6px !important;}
+/* 底部小卡条 */
+.strip{display:grid;grid-template-columns:1.05fr .8fr 1.9fr;gap:8px;flex:0 0 auto;}
+.strip>section{padding:8px 10px !important;}
+.strip .ring{width:42px;height:42px;flex:0 0 auto;}
+.strip .ring b{font-size:9.5px;}
+.strip .ring::after{inset:4px;}
+.lightsum,.devsum{display:flex;flex-direction:row !important;align-items:center;gap:9px;}
+.lightsum{cursor:pointer;}
+.lightsum .foot{margin:0 0 0 auto;display:flex;flex-direction:column;gap:3px;}
+.lightsum .foot .btn{padding:3px 7px !important;font-size:9px !important;white-space:nowrap;border-radius:7px;line-height:1.35;}
+.sumt{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.sumt em{font-style:normal;font-size:10.5px;color:#cfe4ff;letter-spacing:.5px;white-space:nowrap;}
+.sumt small{font-size:8.5px;color:#7f9dc4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card.wx{padding:8px 10px !important;cursor:pointer;}
+.strip .wxmini{gap:9px !important;}
+.strip .wic{--mdc-icon-size:30px !important;}
+.strip .wxcnd{font-size:12.5px !important;}
+.strip .wxloc{font-size:8.5px !important;}
+.strip .wxt b{font-size:22px !important;}
+.strip .wxt em{font-size:9px !important;}
+.strip .wxm-m{display:flex;gap:10px;padding-top:3px;}
+.strip .wxm-i{font-size:8.5px;color:#8fb2dd;display:flex;gap:3px;white-space:nowrap;}
+.strip .wxm-i b{font-size:9.5px;color:#e2f0ff;font-weight:650;}
+.strip .wxmore{padding-top:3px;font-size:8.5px;display:flex;gap:8px;}
+.strip .wxmore span:last-child{color:#6fc4ff;margin-left:auto;}
 `;
 
 class Xiaoboard extends HTMLElement {
@@ -891,44 +956,49 @@ class Xiaoboard extends HTMLElement {
           <div class="greet"><div class="g1"></div><div class="g2"></div></div>
           <div class="brand">潘潘和俊儿的家<span>SMART HOME · 30-1-2201</span></div>
           <div class="hright">
-            <div class="hrings">
-              <div class="hr"><div class="ring r-lights" style="--c:#3f8cff"><b class="s-lights">-</b></div><em>灯光</em></div>
-              <div class="hr"><div class="ring r-devp" style="--c:#2fe0c0"><b class="s-devp">-</b></div><em>在线率</em></div>
-              <div class="hr"><div class="ring r-ac" style="--c:#ffb14d"><b class="s-ac">-</b></div><em>空调</em></div>
-            </div>
             <div class="clock"><b>--:--</b><i>:--</i></div>
           </div>
         </div>
         <div class="body">
-          <div class="col">
-            <div class="rttl"><s></s>常用设备<b class="n-devs"></b></div>
-            <section class="card"><div class="devs"></div></section>
+          <div class="col lcol">
+            <div class="rttl"><s></s>环境总览<b>室内 / 室外</b></div>
+            <section class="card"><div class="envs"></div></section>
+            <div class="rttl"><s></s>能源 · 国家电网<b class="sg-kwh"></b></div>
+            <section class="card"><div class="power"></div></section>
             <div class="rttl"><s></s>空调<b class="ac-on"></b></div>
             <section class="card"><div class="acs"></div></section>
           </div>
           <div class="col center">
-            <div class="rttl"><s></s>户型平面图<b>预留</b></div>
+            <div class="zonebar">
+              <i>3 室</i><i>1 厅</i><i>1 厨</i><i>2 卫</i><b class="n-devs"></b>
+            </div>
             <section class="card ph">
               <ha-icon icon="mdi:floor-plan"></ha-icon>
               <b>户型平面图 · 预留</b>
-              <small>模型做好后放这里</small>
+              <small>平面图 / 3D 模型做好后放这里</small>
             </section>
-            <div class="rttl"><s></s>电费 · 国家电网<b class="sg-kwh"></b></div>
-            <section class="card"><div class="power"></div></section>
           </div>
           <div class="col">
-            <div class="rttl"><s></s>天气 · 小米天气<b>详情</b></div>
-            <section class="card wx"></section>
+            <div class="rttl"><s></s>常用设备<b>点开控制</b></div>
+            <section class="card"><div class="devs"></div></section>
             <div class="rttl"><s></s>窗帘 / 窗纱<b class="cv-n"></b></div>
             <section class="card"><div class="curs"></div></section>
-            <div class="rttl"><s></s>空间<b>点房间开灯</b></div>
-            <section class="card"><div class="rooms"></div>
-              <div class="foot">
-                <div class="btn warm" data-act="allon">全部灯亮</div>
-                <div class="btn" data-act="alloff">全屋关灯</div>
-              </div>
-            </section>
           </div>
+        </div>
+        <div class="strip">
+          <section class="card lightsum">
+            <div class="ring r-lights" style="--c:#3f8cff"><b class="s-lights">-</b></div>
+            <div class="sumt"><em>灯光 · 全屋</em><small class="lsum">点开按房间</small></div>
+            <div class="foot">
+              <div class="btn warm" data-act="allon">全部灯亮</div>
+              <div class="btn" data-act="alloff">全屋关灯</div>
+            </div>
+          </section>
+          <section class="card devsum">
+            <div class="ring r-devp" style="--c:#2fe0c0"><b class="s-devp">-</b></div>
+            <div class="sumt"><em>设备在线率</em><small class="dsum">--</small></div>
+          </section>
+          <section class="card wx"></section>
         </div>
         <div class="sheet"><div class="spanel"><div class="sh"><h4 class="sht"></h4><span class="sx">✕</span></div>
           <div class="sb"></div>
@@ -937,10 +1007,9 @@ class Xiaoboard extends HTMLElement {
       </div>`;
     this._built = true;
 
-    root.querySelector('.rooms').addEventListener('click', (e) => {
-      const c = e.target.closest('.rm');
-      if (!c) return;
-      this._sheet = { k: 'room', room: c.dataset.id };
+    root.querySelector('.lightsum').addEventListener('click', (e) => {
+      if (e.target.closest('.btn')) return;
+      this._sheet = { k: 'lights' };
       this._paintSheet();
     });
     root.querySelector('.curs').addEventListener('click', (e) => {
@@ -1529,38 +1598,41 @@ class Xiaoboard extends HTMLElement {
       root.querySelector('.power').innerHTML = '<div class="empty" style="grid-column:span 2">未接入国家电网</div>';
     }
 
-    /* 空间 · 三列小格（客厅用客厅空调、餐厅用小米温湿度计） */
+    /* 环境总览：客厅（空调传感器）/ 餐厅（温湿度计）/ 室外 + 空气 */
     const AREA_SENSOR = {
       '客厅': { t: 'sensor.ke_ting_ke_ting_kong_diao_dang_qian_wen_du', h: 'sensor.ke_ting_ke_ting_kong_diao_shi_nei_shi_du' },
       '餐厅': { t: 'sensor.miaomiaoce_t9_512d_temperature', h: 'sensor.miaomiaoce_t9_512d_relative_humidity' },
-      '厨房': { t: null, h: null },
     };
-    const senOf = (a) => {
-      const m = AREA_SENSOR[a.name];
-      if (m) {
-        const g = (id) => {
-          if (!id) return null;
-          const s = this._hass.states[id];
-          return s && s.state !== 'unavailable' && s.state !== 'unknown' && !isNaN(parseFloat(s.state)) ? s : null;
-        };
-        return { t: g(m.t), h: g(m.h) };
-      }
-      return { t: this._sen(a.id, 'temperature'), h: this._sen(a.id, 'humidity') };
+    const numSt = (id) => {
+      if (!id) return null;
+      const s = this._hass.states[id];
+      return s && s.state !== 'unavailable' && s.state !== 'unknown' && !isNaN(parseFloat(s.state)) ? s : null;
     };
-    root.querySelector('.rooms').innerHTML = areas.map((a) => {
-      const on = this._on(a.lights).length;
-      const n = a.lights.length;
-      const s = senOf(a);
-      const col = AREA_COLOR[a.name] || '#5b9dff';
-      const tTxt = s.t ? parseFloat(s.t.state).toFixed(s.t.state.includes('.') ? 1 : 0) + '°' : '';
-      const hTxt = s.h ? Math.round(parseFloat(s.h.state)) + '%' : '';
-      const env = [tTxt, hTxt].filter(Boolean).join(' / ') || '--';
-      return `<div class="rm card${on ? ' lit' : ''}" data-id="${a.id}"${on ? ` style="border-color:${col}55"` : ''}>
-        <div class="rmn"><ha-icon icon="${AREA_ICON[a.name] || 'mdi:home-outline'}" style="color:${col};--mdc-icon-size:12px"></ha-icon>${a.name}</div>
-        <div class="rml">${n ? `灯 ${on}/${n}` : '无灯'}</div>
-        <div class="rmt">${env}</div>
-      </div>`;
-    }).join('') || '<div class="empty">无空间</div>';
+    const envCell = (icon, name, val, sub) => `<div class="en">
+      <div class="enh"><ha-icon icon="${icon}"></ha-icon><span>${name}</span></div>
+      <div class="enval">${val}</div>
+      <div class="enx">${sub || ''}</div></div>`;
+    const inOf = (name) => {
+      const m = AREA_SENSOR[name];
+      const t = numSt(m.t);
+      const hh = numSt(m.h);
+      return {
+        t: t ? parseFloat(t.state).toFixed(1) + '°' : '--',
+        h: hh ? Math.round(parseFloat(hh.state)) + '%' : '',
+        ok: !!t,
+      };
+    };
+    const lv = inOf('客厅');
+    const dn = inOf('餐厅');
+    const wx0 = this._wx();
+    const outT = wx0 && wx0.temp != null ? wx0.temp + '°' : '--';
+    const aqTxt = wx0 && wx0.aqi ? wx0.aqi : '--';
+    root.querySelector('.envs').innerHTML = [
+      envCell('mdi:sofa-outline', '客厅', lv.t, lv.h ? '湿度 ' + lv.h : (lv.ok ? '' : '空调传感器离线')),
+      envCell('mdi:table-chair', '餐厅', dn.t, dn.h ? '湿度 ' + dn.h : (dn.ok ? '' : '温湿度计离线')),
+      envCell('mdi:weather-partly-cloudy', '室外', outT, wx0 ? wx0.cond : ''),
+      envCell('mdi:air-filter', '空气 AQI', aqTxt, wx0 ? (wx0.aqiLevel || '') : ''),
+    ].join('');
 
     /* 窗帘 / 窗纱（右上） */
     const CUR_GROUPS = [
@@ -1597,7 +1669,11 @@ class Xiaoboard extends HTMLElement {
 
     /* 灯光 · 按房间汇总已并入「空间」卡，单独列表已删除 */
     root.querySelector('.ac-on').textContent = `开 ${climOn.length}/${clim.length}`;
-    root.querySelector('.n-devs').textContent = `${Object.values(this._hass.devices || {}).length} 台`;
+    root.querySelector('.n-devs').textContent = `${Object.values(this._hass.devices || {}).length} 台设备`;
+    const ls = root.querySelector('.lsum');
+    if (ls) ls.textContent = `开启 ${onIds.length} / ${allIds.length} 盏 · 点开按房间`;
+    const ds = root.querySelector('.dsum');
+    if (ds) ds.textContent = `${liveStates.length} / ${totStates.length} 实体在线`;
     const sgk = base ? this._hass.states[base + '_month_ele_num'] : null;
     root.querySelector('.sg-kwh').textContent = sgk && sgk.state !== 'unavailable' ? `本月 ${Math.round(parseFloat(sgk.state))} 度` : '';
     this._paintFootArm();
