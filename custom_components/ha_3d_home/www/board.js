@@ -1289,8 +1289,8 @@ class Xiaoboard extends HTMLElement {
           ${met('mdi:weather-sunset-down', '日落', wx.sunset ? wx.sunset.state : '--')}
         </div>
         <div class="wxdays">${dayCells}</div>
-        <div class="wxlink"><span>雷达地图：<a href="https://www.windy.com/30.310/112.250?radar,30.310,112.250,7" target="_blank" rel="noreferrer">Windy 打开</a></span>
-          <span>空气 ${wx.aqi ? 'AQI ' + wx.aqi + ' ' + wx.aqiLevel : '--'}</span>
+        <div class="wxlink"><span>雷达 <a href="https://www.windy.com/30.310/112.250?radar,30.310,112.250,7" target="_blank" rel="noreferrer">Windy</a></span>
+          <span>${wx.aqi ? 'AQI ' + wx.aqi + ' ' + wx.aqiLevel : 'AQI --'}</span>
           <span>${foot3}</span></div>`;
     } else {
       root.querySelector('.wx').innerHTML = '<div class="empty" style="grid-column:span 2">未接入天气</div>';
