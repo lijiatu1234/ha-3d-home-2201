@@ -1290,7 +1290,7 @@ class Xiaoboard extends HTMLElement {
         </div>
         <div class="wxdays">${dayCells}</div>
         <div class="wxlink"><span>雷达地图：<a href="https://www.windy.com/30.310/112.250?radar,30.310,112.250,7" target="_blank" rel="noreferrer">Windy 打开</a></span>
-          <span>空气 ${wx.aqi ? wx.aqi + ' ' + wx.aqiLevel : '--'}</span>
+          <span>空气 ${wx.aqi ? 'AQI ' + wx.aqi + ' ' + wx.aqiLevel : '--'}</span>
           <span>${foot3}</span></div>`;
     } else {
       root.querySelector('.wx').innerHTML = '<div class="empty" style="grid-column:span 2">未接入天气</div>';
