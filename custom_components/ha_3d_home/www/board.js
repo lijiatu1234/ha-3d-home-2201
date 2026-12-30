@@ -565,7 +565,7 @@ const CSS = `
 
 /* ===== v6 参考图版式：左环境能源空调 / 中平面图 / 右设备窗帘 / 底部小卡 ===== */
 .board{padding:10px 13px 9px !important;gap:7px !important;}
-.body{grid-template-columns:.82fr 1.36fr 1.04fr !important;gap:8px !important;}
+.body{grid-template-columns:.87fr 1.32fr 1.04fr !important;gap:8px !important;}
 .col.center{gap:8px !important;}
 .col.center .ph{flex:1 1 auto !important;width:100%;min-height:0 !important;}
 .col.center .phimg{object-fit:contain;object-position:center;}
@@ -897,8 +897,14 @@ class Xiaoboard extends HTMLElement {
       const hr = g('hourly');
       const aqi = g('aqi');
       const aq = (aqi && aqi.attributes) || {};
+      /* 小米天气状况偶尔返回「未知」，用 Windy 备源状况兜底显示 */
+      let condTxt = cond.state;
+      if (!condTxt || /未知|unknown/i.test(condTxt)) {
+        const wc = h.states['sensor.windy_weather_condition'];
+        if (wc && wc.state && wc.state !== 'unavailable' && wc.state !== 'unknown') condTxt = wc.state;
+      }
       return {
-        src: '小米天气', cond: cond.state, temp: temp.state, loc: '湖北 · 沙市',
+        src: '小米天气', cond: condTxt, temp: temp.state, loc: '湖北 · 沙市',
         feel: g('feels_like'), hum: g('humidity'), wind: g('wind_speed'), uv: g('uv_index'),
         press: g('pressure'), vis: g('visibility'), sunrise: g('sunrise'), sunset: g('sunset'),
         aqi: aqi ? aqi.state : null, aqiLevel: aq.level || '',
