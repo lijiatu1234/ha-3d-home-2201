@@ -596,10 +596,11 @@ class Xiaoboard extends HTMLElement {
       const fc = gw('forecast');
       const hr = gw('hourly');
       return {
-        src: 'Windy 风场 · ECMWF/GFS', wind: true,
+        src: 'Windy 风场 · ECMWF/GFS', windy: true,
         cond: wcond.state, temp: wtemp.state, loc: '湖北 · 沙市',
         feel: gw('feels_like'), hum: gw('humidity'), press: gw('pressure'),
         uv: null, vis: null, sunrise: gw('sunrise'), sunset: gw('sunset'),
+        wind: wwind,
         gust: gw('wind_gusts'),
         bearingTxt: wa.wind_bearing || '',
         windDeg: wa.wind_degree != null ? Number(wa.wind_degree) : null,
@@ -1257,14 +1258,14 @@ class Xiaoboard extends HTMLElement {
           <div class="dp">${pop != null ? pop + 'mm' : '--'}</div></div>`;
       }).join('');
       const met = (icon, k, v) => `<div class="m"><ha-icon icon="${icon}"></ha-icon>${k}<b>${v}</b></div>`;
-      const windTxt = wx.wind
+      const windTxt = wx.windy
         ? (wx.bearingTxt ? wx.bearingTxt + ' ' : '') + (isNaN(Number(wx.wind.state)) ? wx.wind.state : Math.round(Number(wx.wind.state))) + ' km/h'
         : '--';
       const gustTxt = wx.gust && !isNaN(Number(wx.gust.state)) ? Math.round(Number(wx.gust.state)) + ' km/h' : '--';
-      const metWind = wx.wind
+      const metWind = wx.windy
         ? met('mdi:weather-windy-variant', '阵风', gustTxt)
         : met('mdi:eye-outline', '能见度', wx.vis ? Math.round(wx.vis.state) + ' km' : '--');
-      const foot3 = wx.wind
+      const foot3 = wx.windy
         ? `云量 ${wx.cloud && !isNaN(Number(wx.cloud.state)) ? Math.round(Number(wx.cloud.state)) + '%' : '--'}`
         : `紫外线 ${uv != null ? uv : '--'}`;
 
