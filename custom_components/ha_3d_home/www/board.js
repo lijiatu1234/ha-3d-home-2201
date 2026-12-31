@@ -656,8 +656,8 @@ const CSS = `
 .col.center .ntc{flex:0 0 auto !important;}
 .notis{display:flex;flex-direction:column;}
 .lcol .rttl:first-child{margin-top:0;}
-/* 环境总览 2×2 */
-.envs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+/* 环境总览：单一房间温度 */
+.envs{display:grid;grid-template-columns:1fr;gap:6px;}
 .en{padding:7px 9px;border-radius:10px;background:rgba(22,48,86,.5);
   border:1px solid rgba(86,152,255,.16);display:flex;flex-direction:column;gap:1px;min-width:0;}
 .en .enh{display:flex;align-items:center;gap:4px;font-size:9.5px;color:#8ba9cd;white-space:nowrap;}
@@ -1913,11 +1913,7 @@ class Xiaoboard extends HTMLElement {
       root.querySelector('.power').innerHTML = '<div class="empty" style="grid-column:span 2">未接入国家电网</div>';
     }
 
-    /* 环境总览：客厅（空调传感器）/ 餐厅（温湿度计）；室外与空气归天气卡 */
-    const AREA_SENSOR = {
-      '客厅': { t: 'sensor.ke_ting_ke_ting_kong_diao_dang_qian_wen_du', h: 'sensor.ke_ting_ke_ting_kong_diao_shi_nei_shi_du' },
-      '餐厅': { t: 'sensor.miaomiaoce_t9_512d_temperature', h: 'sensor.miaomiaoce_t9_512d_relative_humidity' },
-    };
+    /* 环境总览：只显示房间温度，取客厅传感器 */
     const numSt = (id) => {
       if (!id) return null;
       const s = this._hass.states[id];
@@ -1927,30 +1923,21 @@ class Xiaoboard extends HTMLElement {
       <div class="enh"><ha-icon icon="${icon}"></ha-icon><span>${name}</span></div>
       <div class="enval">${val}</div>
       <div class="enx">${sub || ''}</div></div>`;
-    const inOf = (name) => {
-      const m = AREA_SENSOR[name];
-      const t = numSt(m.t);
-      const hh = numSt(m.h);
-      return {
-        t: t ? parseFloat(t.state).toFixed(1) + '°' : '--',
-        h: hh ? Math.round(parseFloat(hh.state)) + '%' : '',
-        ok: !!t,
-      };
-    };
-    const lv = inOf('客厅');
-    const dn = inOf('餐厅');
     const wx0 = this._wx();
-    root.querySelector('.envs').innerHTML = [
-      envCell('mdi:sofa-outline', '客厅', lv.t, lv.h ? '湿度 ' + lv.h : (lv.ok ? '' : '空调传感器离线')),
-      envCell('mdi:table-chair', '餐厅', dn.t, dn.h ? '湿度 ' + dn.h : (dn.ok ? '' : '温湿度计离线')),
-    ].join('');
+    const lvT = numSt('sensor.ke_ting_ke_ting_kong_diao_dang_qian_wen_du');
+    const lvTxt = lvT ? parseFloat(lvT.state).toFixed(1) + '°' : '--';
+    root.querySelector('.envs').innerHTML = envCell(
+      'mdi:home-thermometer-outline', '房间温度', lvTxt, lvT ? '客厅温度' : '客厅温度传感器离线'
+    );
 
     /* 窗帘 / 窗纱（右上） */
     const CUR_GROUPS = [
       { n: '儿童房窗帘', ids: ['cover.raex_cura01_9391_curtain'] },
       { n: '儿童房窗纱', ids: ['cover.raex_cura01_3b6c_curtain'] },
-      { n: '主卧窗帘', ids: ['cover.scisto_d92_c6d9_left_curtain', 'cover.scisto_d92_c6d9_right_curtain'] },
-      { n: '主卧窗纱', ids: ['cover.scisto_d92_a9ff_left_curtain', 'cover.scisto_d92_a9ff_right_curtain'] },
+      { n: '主卧左窗帘', ids: ['cover.scisto_d92_c6d9_left_curtain'] },
+      { n: '主卧右窗帘', ids: ['cover.scisto_d92_c6d9_right_curtain'] },
+      { n: '主卧左窗纱', ids: ['cover.scisto_d92_a9ff_left_curtain'] },
+      { n: '主卧右窗纱', ids: ['cover.scisto_d92_a9ff_right_curtain'] },
       { n: '父母间窗帘', ids: ['cover.raex_cura01_22ae_curtain'] },
       { n: '阳台窗纱', ids: ['cover.raex_cura01_ce0c_curtain'] },
     ];
